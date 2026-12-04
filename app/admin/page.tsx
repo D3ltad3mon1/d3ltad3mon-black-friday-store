@@ -12,6 +12,40 @@ function nairaToKobo(naira: string): number | null {
   return Math.round(n * 100);
 }
 
+// Read an image file, shrink it to at most 800px on its longest side and
+// return a JPEG data URL. The data URL is stored as the product's image_url,
+// so no separate file hosting is needed and the image shows immediately.
+function fileToImageDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("That file is not a readable image."));
+      img.onload = () => {
+        const max = 800;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Could not process the image."));
+          return;
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [products, setProducts] = useState<Product[]>([]);
@@ -26,6 +60,9 @@ export default function AdminPage() {
   const [newCategory, setNewCategory] = useState("Design");
   const [newPrice, setNewPrice] = useState("");
   const [newImage, setNewImage] = useState("");
+  const [newUpload, setNewUpload] = useState("");
+  const [uploadingNew, setUploadingNew] = useState(false);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [newDesc, setNewDesc] = useState("");
 
   const loadAll = useCallback(async () => {
@@ -108,7 +145,7 @@ export default function AdminPage() {
         name: newName.trim(),
         category: newCategory,
         price_kobo: nairaToKobo(newPrice),
-        image_url: newImage.trim(),
+        image_url: newUpload || newImage.trim(),
         description: newDesc.trim(),
       }),
     });
@@ -121,8 +158,63 @@ export default function AdminPage() {
     setNewName("");
     setNewPrice("");
     setNewImage("");
+    setNewUpload("");
     setNewDesc("");
     loadAll();
+  }
+
+  async function onNewImageFile(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMsg("Pick an image file (JPG or PNG).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMsg("That image is too big — pick one under 8 MB.");
+      return;
+    }
+    setUploadingNew(true);
+    try {
+      const dataUrl = await fileToImageDataUrl(file);
+      setNewUpload(dataUrl);
+      setMsg("Image ready — it will be saved when you add the product.");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not use that image.");
+    } finally {
+      setUploadingNew(false);
+    }
+  }
+
+  async function onChangeProductImage(p: Product, file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMsg("Pick an image file (JPG or PNG).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMsg("That image is too big — pick one under 8 MB.");
+      return;
+    }
+    setUploadingId(p.id);
+    try {
+      const dataUrl = await fileToImageDataUrl(file);
+      const r = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: p.id, image_url: dataUrl }),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        setMsg(j.error || "Could not save the image.");
+        return;
+      }
+      setMsg(`Image updated for ${p.name}.`);
+      loadAll();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not use that image.");
+    } finally {
+      setUploadingId(null);
+    }
   }
 
   async function setOrderStatus(o: Order, status: string) {
@@ -334,6 +426,18 @@ export default function AdminPage() {
                               <button onClick={() => deleteProduct(p)} className="rounded-full bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700">
                                 Delete
                               </button>
+                              <label className="cursor-pointer rounded-full bg-neutral-200 px-3 py-1.5 text-xs font-bold">
+                                {uploadingId === p.id ? "Uploading…" : "Change image"}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    onChangeProductImage(p, e.target.files?.[0]);
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
                             </div>
                           </td>
                         </tr>
@@ -352,7 +456,34 @@ export default function AdminPage() {
                       ))}
                     </select>
                     <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Price in Naira (leave empty = not set)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
-                    <input value={newImage} onChange={(e) => setNewImage(e.target.value)} placeholder="Image URL (e.g. /images/….jpg)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <div className="flex flex-col gap-2">
+                      {newUpload ? (
+                        <div className="flex items-center gap-3 rounded-xl border border-neutral-300 px-3 py-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={newUpload} alt="Uploaded preview" className="h-12 w-12 rounded-lg object-cover" />
+                          <p className="flex-1 text-xs font-semibold">Image uploaded — ready to save.</p>
+                          <button type="button" onClick={() => setNewUpload("")} className="rounded-full bg-neutral-200 px-3 py-1 text-xs font-bold">
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <label className="cursor-pointer rounded-full bg-black px-4 py-2 text-center text-sm font-bold text-white">
+                            {uploadingNew ? "Preparing image…" : "Upload image"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                onNewImageFile(e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          <input value={newImage} onChange={(e) => setNewImage(e.target.value)} placeholder="Or paste an image URL (e.g. /images/….jpg)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                        </>
+                      )}
+                    </div>
                     <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Short description" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm sm:col-span-2" />
                   </div>
                   <button onClick={addProduct} className="mt-3 rounded-full bg-black px-5 py-2 text-sm font-bold text-white">
