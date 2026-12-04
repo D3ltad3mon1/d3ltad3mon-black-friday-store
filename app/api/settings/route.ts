@@ -1,0 +1,28 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+// GET /api/settings — all store settings.
+export async function GET() {
+  const { data, error } = await supabase.from("bfs_settings").select("key,value");
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const settings: Record<string, unknown> = {};
+  for (const row of data ?? []) settings[row.key] = row.value;
+  return NextResponse.json({ settings });
+}
+
+// POST /api/settings — set one setting: { key, value }.
+// Used by Admin (e.g. { key: "force", value: { mode: "open" | "closed" | null } }).
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  const key = String(body?.key ?? "").trim().slice(0, 60);
+  if (!key) return NextResponse.json({ error: "Missing key." }, { status: 400 });
+  const { data, error } = await supabase
+    .from("bfs_settings")
+    .upsert({ key, value: body?.value ?? null })
+    .select("*")
+    .single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ setting: data });
+}

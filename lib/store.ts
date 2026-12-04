@@ -1,0 +1,116 @@
+// Store opening rules: open ONLY on Fridays in December 2026,
+// in the Africa/Lagos timezone, plus an owner force-open/force-closed
+// override stored in the bfs_settings table.
+export const FRIDAY_DATES = ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"];
+export const TIMEZONE = "Africa/Lagos";
+export const WHATSAPP_NUMBER = "2348078074747";
+
+// Parts of "now" in the Africa/Lagos timezone.
+export function lagosParts(date: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  dateKey: string;
+} {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+  const parts: Record<string, string> = {};
+  for (const p of fmt.formatToParts(date)) {
+    if (p.type !== "literal") parts[p.type] = p.value;
+  }
+  const year = Number(parts.year);
+  const month = Number(parts.month);
+  const day = Number(parts.day);
+  const hour = Number(parts.hour) % 24;
+  const minute = Number(parts.minute);
+  const second = Number(parts.second);
+  const dateKey = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return { year, month, day, hour, minute, second, dateKey };
+}
+
+// Is the given date one of the December 2026 Fridays?
+export function isFridayDate(dateKey: string): boolean {
+  return FRIDAY_DATES.includes(dateKey);
+}
+
+// Next opening instant (a Friday 00:00 Lagos) at or after `from`.
+// Returns null once December 2026 is over.
+export function nextOpening(from: Date = new Date()): Date | null {
+  for (const key of FRIDAY_DATES) {
+    const [y, m, d] = key.split("-").map(Number);
+    // Lagos is UTC+1 (WAT, no DST). Build the UTC instant for 00:00 Lagos.
+    const opening = new Date(Date.UTC(y, m - 1, d, 0, 0, 0) - 60 * 60 * 1000);
+    const endOfDay = new Date(opening.getTime() + 24 * 60 * 60 * 1000);
+    if (from < endOfDay) return opening;
+  }
+  return null;
+}
+
+// True when the store should accept orders right now.
+// `force` is the owner override from settings: "open" | "closed" | null.
+export function isStoreOpen(now: Date = new Date(), force: string | null = null): boolean {
+  if (force === "open") return true;
+  if (force === "closed") return false;
+  const { dateKey } = lagosParts(now);
+  return isFridayDate(dateKey);
+}
+
+export function countdownParts(target: Date, now: Date = new Date()): {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  totalMs: number;
+} {
+  const totalMs = Math.max(0, target.getTime() - now.getTime());
+  const seconds = Math.floor(totalMs / 1000);
+  return {
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor((seconds % 86400) / 3600),
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+    totalMs,
+  };
+}
+
+// Build a WhatsApp order message + link.
+export function whatsappOrderLink(order: {
+  id: string;
+  items: { name: string; qty: number; price_kobo: number }[];
+  total_kobo: number;
+  customer_name: string;
+}): string {
+  const lines = [
+    `Hello D3LTAD3MON! I just placed an order on the Black Friday Store.`,
+    `Order: ${order.id}`,
+    `Name: ${order.customer_name || "-"}`,
+    ``,
+    ...order.items.map(
+      (it) => `- ${it.name} x${it.qty} — ${formatNaira(it.price_kobo * it.qty)}`
+    ),
+    ``,
+    `Total: ${formatNaira(order.total_kobo)}`,
+    `Please confirm my order. Thank you!`,
+  ];
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+export function formatNaira(kobo: number): string {
+  return "₦" + Math.round(kobo / 100).toLocaleString("en-NG");
+}
+
+export function formatNairaFromKobo(kobo: number | null | undefined): string | null {
+  if (kobo === null || kobo === undefined) return null;
+  return formatNaira(kobo);
+}

@@ -1,0 +1,92 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+// Admin product management (separate admin site calls these).
+// POST — create a product: { name, category, price_kobo|null, normal_price_kobo|null, image_url, description }
+// PATCH — update a product by id: { id, ...fields }
+// DELETE — delete a product: ?id=…
+
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 60);
+}
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  const name = String(body?.name ?? "").trim().slice(0, 100);
+  if (!name) return NextResponse.json({ error: "Product name is required." }, { status: 400 });
+  const id = slugify(name) || `product-${Date.now().toString(36)}`;
+  const price_kobo =
+    body?.price_kobo === null || body?.price_kobo === undefined || body?.price_kobo === ""
+      ? null
+      : Math.max(0, Math.floor(Number(body.price_kobo)));
+  const normal_price_kobo =
+    body?.normal_price_kobo === null || body?.normal_price_kobo === undefined || body?.normal_price_kobo === ""
+      ? null
+      : Math.max(0, Math.floor(Number(body.normal_price_kobo)));
+  const { data, error } = await supabase
+    .from("bfs_products")
+    .insert({
+      id,
+      name,
+      category: String(body?.category ?? "General").trim().slice(0, 40) || "General",
+      price_kobo,
+      normal_price_kobo,
+      image_url: String(body?.image_url ?? "").trim() || "/images/placeholder.jpg",
+      description: String(body?.description ?? "").trim().slice(0, 500),
+      hidden: false,
+      sort_order: 99,
+    })
+    .select("*")
+    .single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ product: data });
+}
+
+export async function PATCH(req: Request) {
+  const body = await req.json().catch(() => null);
+  const id = String(body?.id ?? "");
+  if (!id) return NextResponse.json({ error: "Missing product id." }, { status: 400 });
+  const patch: Record<string, unknown> = {};
+  if (body?.name !== undefined) patch.name = String(body.name).trim().slice(0, 100);
+  if (body?.category !== undefined) patch.category = String(body.category).trim().slice(0, 40);
+  if (body?.price_kobo !== undefined) {
+    patch.price_kobo =
+      body.price_kobo === null || body.price_kobo === "" ? null : Math.max(0, Math.floor(Number(body.price_kobo)));
+  }
+  if (body?.normal_price_kobo !== undefined) {
+    patch.normal_price_kobo =
+      body.normal_price_kobo === null || body.normal_price_kobo === "" ? null : Math.max(0, Math.floor(Number(body.normal_price_kobo)));
+  }
+  if (body?.image_url !== undefined) patch.image_url = String(body.image_url).trim();
+  if (body?.description !== undefined) patch.description = String(body.description).trim().slice(0, 500);
+  if (body?.hidden !== undefined) patch.hidden = !!body.hidden;
+  if (body?.sort_order !== undefined) patch.sort_order = Math.floor(Number(body.sort_order) || 0);
+  const { data, error } = await supabase.from("bfs_products").update(patch).eq("id", id).select("*").single();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ product: data });
+}
+
+export async function DELETE(req: Request) {
+  const url = new URL(req.url);
+  const id = url.searchParams.get("id") ?? "";
+  if (!id) return NextResponse.json({ error: "Missing product id." }, { status: 400 });
+  const { error } = await supabase.from("bfs_products").delete().eq("id", id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ deleted: id });
+}
+
+// GET — all products including hidden ones (admin view).
+export async function GET() {
+  const { data, error } = await supabase
+    .from("bfs_products")
+    .select("*")
+    .order("sort_order", { ascending: true });
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ products: data ?? [] });
+}
