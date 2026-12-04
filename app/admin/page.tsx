@@ -262,9 +262,9 @@ export default function AdminPage() {
   ];
 
   return (
-    <div className="flex min-h-screen bg-neutral-100 text-neutral-900">
-      {/* Sidebar */}
-      <aside className="w-56 shrink-0 bg-neutral-900 p-4 text-white sm:w-64">
+    <div className="flex min-h-screen flex-col bg-neutral-100 text-neutral-900 md:flex-row">
+      {/* Sidebar — desktop only; phones get the top bar below */}
+      <aside className="hidden w-64 shrink-0 bg-neutral-900 p-4 text-white md:block">
         <div className="px-2 py-3">
           <span className="bg-lime px-2 py-1 text-sm font-black text-black">D3LTAD3MON</span>
           <p className="mt-2 text-[11px] font-bold tracking-widest text-neutral-400">ADMIN CONSOLE</p>
@@ -294,8 +294,31 @@ export default function AdminPage() {
         </p>
       </aside>
 
+      {/* Top bar — phones only, like the shop's header */}
+      <header className="sticky top-0 z-10 bg-neutral-900 text-white md:hidden">
+        <div className="flex items-center justify-between gap-2 px-3 py-3">
+          <span className="bg-lime px-2 py-1 text-sm font-black text-black">D3LTAD3MON</span>
+          <a href="/" className="rounded-full border border-neutral-700 px-3 py-1.5 text-xs font-bold text-neutral-300">
+            View store →
+          </a>
+        </div>
+        <nav className="flex gap-1.5 overflow-x-auto px-3 pb-3">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-bold ${
+                tab === t.id ? "bg-lime text-black" : "bg-neutral-800 text-neutral-300"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
       {/* Main */}
-      <main className="min-w-0 flex-1 p-4 sm:p-6">
+      <main className="min-w-0 flex-1 p-3 sm:p-6">
         {msg && (
           <div className="mb-4 rounded-xl bg-lime/60 px-4 py-2.5 text-sm font-semibold text-black">{msg}</div>
         )}
@@ -366,7 +389,7 @@ export default function AdminPage() {
                 <p className="mt-1 text-sm text-neutral-600">
                   Set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered.
                 </p>
-                <div className="mt-4 overflow-x-auto rounded-2xl bg-white shadow-sm">
+                <div className="mt-4 hidden overflow-x-auto rounded-2xl bg-white shadow-sm md:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
                     <thead>
                       <tr className="border-b border-neutral-200 text-xs uppercase tracking-wider text-neutral-500">
@@ -444,6 +467,71 @@ export default function AdminPage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Product cards — phones only, instead of the wide table */}
+                <div className="mt-4 space-y-3 md:hidden">
+                  {products.map((p) => (
+                    <div key={p.id} className="rounded-2xl bg-white p-4 shadow-sm">
+                      <div className="flex items-start gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.image_url} alt={p.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold">{p.name}</p>
+                          <p className="text-xs text-neutral-500">{p.category}</p>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{p.description}</p>
+                          <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.hidden ? "bg-neutral-200 text-neutral-600" : "bg-lime/60 text-black"}`}>
+                            {p.hidden ? "Hidden" : "Live"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <label className="text-xs font-bold text-neutral-500">
+                          Price (₦)
+                          <input
+                            value={priceDrafts[p.id] ?? ""}
+                            onChange={(e) => setPriceDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            placeholder="Not set"
+                            inputMode="numeric"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900"
+                          />
+                        </label>
+                        <label className="text-xs font-bold text-neutral-500">
+                          Normal price (₦)
+                          <input
+                            value={normalDrafts[p.id] ?? ""}
+                            onChange={(e) => setNormalDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            placeholder="—"
+                            inputMode="numeric"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900"
+                          />
+                        </label>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <button onClick={() => savePrice(p)} className="rounded-full bg-black px-3.5 py-2 text-xs font-bold text-white">
+                          Save price
+                        </button>
+                        <button onClick={() => toggleHidden(p)} className="rounded-full bg-neutral-200 px-3.5 py-2 text-xs font-bold">
+                          {p.hidden ? "Show" : "Hide"}
+                        </button>
+                        <button onClick={() => deleteProduct(p)} className="rounded-full bg-red-100 px-3.5 py-2 text-xs font-bold text-red-700">
+                          Delete
+                        </button>
+                        <label className="cursor-pointer rounded-full bg-neutral-200 px-3.5 py-2 text-xs font-bold">
+                          {uploadingId === p.id ? "Uploading…" : "Change image"}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              onChangeProductImage(p, e.target.files?.[0]);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm">
