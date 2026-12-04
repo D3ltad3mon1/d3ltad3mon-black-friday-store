@@ -56,6 +56,7 @@ export default function AdminPage() {
   const [msg, setMsg] = useState("");
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [normalDrafts, setNormalDrafts] = useState<Record<string, string>>({});
+  const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("Design");
   const [newPrice, setNewPrice] = useState("");
@@ -78,12 +79,15 @@ export default function AdminPage() {
         setProducts(pr.products);
         const pd: Record<string, string> = {};
         const nd: Record<string, string> = {};
+        const nm: Record<string, string> = {};
         for (const p of pr.products as Product[]) {
           pd[p.id] = p.price_kobo === null ? "" : String(Math.round(p.price_kobo / 100));
           nd[p.id] = p.normal_price_kobo === null ? "" : String(Math.round(p.normal_price_kobo / 100));
+          nm[p.id] = p.name;
         }
         setPriceDrafts(pd);
         setNormalDrafts(nd);
+        setNameDrafts(nm);
       }
       if (or.orders) setOrders(or.orders);
       if (rq.requests) setRequests(rq.requests);
@@ -100,20 +104,21 @@ export default function AdminPage() {
     loadAll();
   }, [loadAll]);
 
-  async function savePrice(p: Product) {
+  async function saveProduct(p: Product) {
     const price_kobo = nairaToKobo(priceDrafts[p.id] ?? "");
     const normal_price_kobo = nairaToKobo(normalDrafts[p.id] ?? "");
+    const name = (nameDrafts[p.id] ?? "").trim() || p.name;
     const r = await fetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: p.id, price_kobo, normal_price_kobo }),
+      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo }),
     });
     const j = await r.json();
     if (!r.ok) {
-      setMsg(j.error || "Could not save the price.");
+      setMsg(j.error || "Could not save the product.");
       return;
     }
-    setMsg(`Price saved for ${p.name}.`);
+    setMsg(`Saved ${name}.`);
     loadAll();
   }
 
@@ -387,7 +392,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-2xl font-black">Products</h1>
                 <p className="mt-1 text-sm text-neutral-600">
-                  Set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered.
+                  Tap a product&apos;s name to rename it, and set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered.
                 </p>
                 <div className="mt-4 hidden overflow-x-auto rounded-2xl bg-white shadow-sm md:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
@@ -409,7 +414,11 @@ export default function AdminPage() {
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src={p.image_url} alt={p.name} className="h-12 w-12 rounded-lg object-cover" />
                               <div>
-                                <p className="font-bold">{p.name}</p>
+                                <input
+                                  value={nameDrafts[p.id] ?? p.name}
+                                  onChange={(e) => setNameDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                                  className="w-full max-w-[220px] rounded-lg border border-neutral-300 px-2 py-1 text-sm font-bold"
+                                />
                                 <p className="max-w-[220px] truncate text-xs text-neutral-500">{p.description}</p>
                               </div>
                             </div>
@@ -440,8 +449,8 @@ export default function AdminPage() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap gap-1.5">
-                              <button onClick={() => savePrice(p)} className="rounded-full bg-black px-3 py-1.5 text-xs font-bold text-white">
-                                Save price
+                              <button onClick={() => saveProduct(p)} className="rounded-full bg-black px-3 py-1.5 text-xs font-bold text-white">
+                                Save
                               </button>
                               <button onClick={() => toggleHidden(p)} className="rounded-full bg-neutral-200 px-3 py-1.5 text-xs font-bold">
                                 {p.hidden ? "Show" : "Hide"}
@@ -477,7 +486,11 @@ export default function AdminPage() {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.image_url} alt={p.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                         <div className="min-w-0 flex-1">
-                          <p className="font-bold">{p.name}</p>
+                          <input
+                            value={nameDrafts[p.id] ?? p.name}
+                            onChange={(e) => setNameDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-sm font-bold"
+                          />
                           <p className="text-xs text-neutral-500">{p.category}</p>
                           <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{p.description}</p>
                           <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.hidden ? "bg-neutral-200 text-neutral-600" : "bg-lime/60 text-black"}`}>
@@ -508,8 +521,8 @@ export default function AdminPage() {
                         </label>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        <button onClick={() => savePrice(p)} className="rounded-full bg-black px-3.5 py-2 text-xs font-bold text-white">
-                          Save price
+                        <button onClick={() => saveProduct(p)} className="rounded-full bg-black px-3.5 py-2 text-xs font-bold text-white">
+                          Save
                         </button>
                         <button onClick={() => toggleHidden(p)} className="rounded-full bg-neutral-200 px-3.5 py-2 text-xs font-bold">
                           {p.hidden ? "Show" : "Hide"}
