@@ -5,7 +5,7 @@ import type { Product, Review } from "@/lib/supabase";
 import { countdownParts, formatNaira, whatsappOrderLink } from "@/lib/store";
 
 const WHATSAPP_NUMBER = "2348078074747";
-const CATEGORIES = ["Design", "Calls", "AI Tools", "Digital Tools", "Websites"];
+const KNOWN_CATEGORIES = ["Design", "Calls", "AI Tools", "Digital Tools", "Websites"];
 const GIFT_PRICE_KOBO = 2_000_000;
 
 type Cart = Record<string, number>;
@@ -178,6 +178,17 @@ export default function Storefront() {
     const m = new Map<string, Product>();
     for (const p of products) m.set(p.id, p);
     return m;
+  }, [products]);
+
+  // Categories shown on the shop, derived from the products themselves so a
+  // new category added in Admin (e.g. "General") shows up automatically.
+  // The original five keep their order; anything new is appended after them.
+  const CATEGORIES = useMemo(() => {
+    const seen = Array.from(new Set(products.map((p) => p.category)));
+    return [
+      ...KNOWN_CATEGORIES.filter((c) => seen.includes(c)),
+      ...seen.filter((c) => !KNOWN_CATEGORIES.includes(c)),
+    ];
   }, [products]);
 
   const visibleProducts = useMemo(() => {
