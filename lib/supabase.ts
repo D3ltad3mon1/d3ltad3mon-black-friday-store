@@ -28,6 +28,16 @@ export type Product = {
   created_at?: string;
 };
 
+export type Ad = {
+  id: string;
+  image_url: string;
+  link_url: string;
+  title: string;
+  hidden: boolean;
+  sort_order: number;
+  created_at?: string;
+};
+
 export type OrderItem = {
   product_id: string;
   name: string;

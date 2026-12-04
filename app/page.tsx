@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Product, Review } from "@/lib/supabase";
+import type { Ad, Product, Review } from "@/lib/supabase";
 import { countdownParts, formatNaira, whatsappOrderLink } from "@/lib/store";
 
 const WHATSAPP_NUMBER = "2348078074747";
@@ -54,6 +54,8 @@ export default function Storefront() {
   const [search, setSearch] = useState("");
   const [chip, setChip] = useState<string>("All");
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [ads, setAds] = useState<Ad[]>([]);
+  const [slide, setSlide] = useState(0);
   const [hunt, setHunt] = useState<HuntState | null>(null);
   const [visitorId, setVisitorId] = useState("");
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -115,6 +117,19 @@ export default function Storefront() {
     }
   }, []);
 
+  const loadAds = useCallback(async () => {
+    try {
+      const r = await fetch("/api/ads");
+      const j = await r.json();
+      if (j.ads) {
+        setAds(j.ads);
+        setSlide(0);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const loadHunt = useCallback(async (vid: string) => {
     if (!vid) return;
     try {
@@ -133,6 +148,7 @@ export default function Storefront() {
     loadProducts();
     loadStatus();
     loadReviews();
+    loadAds();
     loadHunt(vid);
     // Restore cart.
     try {
@@ -154,7 +170,7 @@ export default function Storefront() {
         .then(() => loadHunt(vid))
         .catch(() => undefined);
     }
-  }, [loadProducts, loadStatus, loadReviews, loadHunt]);
+  }, [loadProducts, loadStatus, loadReviews, loadAds, loadHunt]);
 
   // Persist cart.
   useEffect(() => {
@@ -173,6 +189,13 @@ export default function Storefront() {
     }, 30000);
     return () => clearInterval(t);
   }, [visitorId, loadStatus, loadHunt]);
+
+  // Auto-advance the ads slideshow every 5 seconds.
+  useEffect(() => {
+    if (ads.length <= 1) return;
+    const t = setInterval(() => setSlide((s) => (s + 1) % ads.length), 5000);
+    return () => clearInterval(t);
+  }, [ads.length]);
 
   const productById = useMemo(() => {
     const m = new Map<string, Product>();
@@ -456,6 +479,63 @@ export default function Storefront() {
           </div>
         </div>
       </header>
+
+      {/* Ads slideshow — only renders when at least one ad is live */}
+      {ads.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pt-4" aria-label="Advertisements">
+          <div className="relative overflow-hidden rounded-2xl">
+            {ads.map((a, i) => {
+              const img = (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={a.image_url}
+                  alt={a.title || "Advertisement"}
+                  className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]"
+                />
+              );
+              return (
+                <div key={a.id} className={i === slide ? "block" : "hidden"}>
+                  {a.link_url ? (
+                    <a href={a.link_url} target="_blank" rel="noreferrer">
+                      {img}
+                    </a>
+                  ) : (
+                    img
+                  )}
+                </div>
+              );
+            })}
+            {ads.length > 1 && (
+              <>
+                <button
+                  onClick={() => setSlide((slide - 1 + ads.length) % ads.length)}
+                  className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-black text-white"
+                  aria-label="Previous ad"
+                >
+                  ‹
+                </button>
+                <button
+                  onClick={() => setSlide((slide + 1) % ads.length)}
+                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-lg font-black text-white"
+                  aria-label="Next ad"
+                >
+                  ›
+                </button>
+                <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5">
+                  {ads.map((a, i) => (
+                    <button
+                      key={a.id}
+                      onClick={() => setSlide(i)}
+                      className={`h-2 w-2 rounded-full ${i === slide ? "bg-white" : "bg-white/50"}`}
+                      aria-label={`Go to ad ${i + 1}`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Hero */}
       <section className="bg-black px-4 py-12 text-white sm:py-16">

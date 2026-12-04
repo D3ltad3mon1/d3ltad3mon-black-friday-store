@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Order, Product, ServiceRequest } from "@/lib/supabase";
+import type { Ad, Order, Product, ServiceRequest } from "@/lib/supabase";
 import { formatNaira } from "@/lib/store";
 
-type Tab = "overview" | "products" | "orders" | "requests" | "settings";
+type Tab = "overview" | "products" | "ads" | "orders" | "requests" | "settings";
 
 function nairaToKobo(naira: string): number | null {
   const n = Number(String(naira).replace(/[^0-9.]/g, ""));
@@ -49,6 +49,7 @@ function fileToImageDataUrl(file: File): Promise<string> {
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
   const [products, setProducts] = useState<Product[]>([]);
+  const [ads, setAds] = useState<Ad[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [force, setForce] = useState<string | null>(null);
@@ -65,12 +66,18 @@ export default function AdminPage() {
   const [uploadingNew, setUploadingNew] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [newDesc, setNewDesc] = useState("");
+  const [newAdTitle, setNewAdTitle] = useState("");
+  const [newAdImage, setNewAdImage] = useState("");
+  const [newAdUpload, setNewAdUpload] = useState("");
+  const [newAdLink, setNewAdLink] = useState("");
+  const [uploadingAd, setUploadingAd] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pr, or, rq, st] = await Promise.all([
+      const [pr, ad, or, rq, st] = await Promise.all([
         fetch("/api/admin/products").then((r) => r.json()),
+        fetch("/api/admin/ads").then((r) => r.json()),
         fetch("/api/orders").then((r) => r.json()),
         fetch("/api/requests").then((r) => r.json()),
         fetch("/api/settings").then((r) => r.json()),
@@ -89,6 +96,7 @@ export default function AdminPage() {
         setNormalDrafts(nd);
         setNameDrafts(nm);
       }
+      if (ad.ads) setAds(ad.ads);
       if (or.orders) setOrders(or.orders);
       if (rq.requests) setRequests(rq.requests);
       const mode = (st.settings?.force as { mode?: string } | undefined)?.mode ?? null;
@@ -222,6 +230,71 @@ export default function AdminPage() {
     }
   }
 
+  async function addAd() {
+    if (!newAdUpload && !newAdImage.trim()) {
+      setMsg("Add an image for the ad first — upload one or paste an image URL.");
+      return;
+    }
+    const r = await fetch("/api/admin/ads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: newAdTitle.trim(),
+        image_url: newAdUpload || newAdImage.trim(),
+        link_url: newAdLink.trim(),
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      setMsg(j.error || "Could not add the ad.");
+      return;
+    }
+    setMsg("Ad added — it shows in the slideshow on the store.");
+    setNewAdTitle("");
+    setNewAdImage("");
+    setNewAdUpload("");
+    setNewAdLink("");
+    loadAll();
+  }
+
+  async function onNewAdImageFile(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMsg("Pick an image file (JPG or PNG).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setMsg("That image is too big — pick one under 8 MB.");
+      return;
+    }
+    setUploadingAd(true);
+    try {
+      const dataUrl = await fileToImageDataUrl(file);
+      setNewAdUpload(dataUrl);
+      setMsg("Image ready — it will be saved when you add the ad.");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not use that image.");
+    } finally {
+      setUploadingAd(false);
+    }
+  }
+
+  async function toggleAdHidden(a: Ad) {
+    await fetch("/api/admin/ads", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id, hidden: !a.hidden }),
+    });
+    loadAll();
+  }
+
+  async function deleteAd(a: Ad) {
+    if (!window.confirm(`Delete this ad? This cannot be undone.`)) return;
+    await fetch(`/api/admin/ads?id=${encodeURIComponent(a.id)}`, { method: "DELETE" });
+    setMsg("Ad deleted.");
+    loadAll();
+  }
+
   async function setOrderStatus(o: Order, status: string) {
     await fetch("/api/admin/orders", {
       method: "PATCH",
@@ -261,6 +334,7 @@ export default function AdminPage() {
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "products", label: "Products" },
+    { id: "ads", label: "Ads" },
     { id: "orders", label: "Orders" },
     { id: "requests", label: "Requests" },
     { id: "settings", label: "Store settings" },
@@ -590,6 +664,90 @@ export default function AdminPage() {
                   <button onClick={addProduct} className="mt-3 rounded-full bg-black px-5 py-2 text-sm font-bold text-white">
                     Add product
                   </button>
+                </div>
+              </div>
+            )}
+
+            {tab === "ads" && (
+              <div>
+                <h1 className="text-2xl font-black">Ads</h1>
+                <p className="mt-1 text-sm text-neutral-600">
+                  Ads show as a slideshow banner at the top of the store, above the hero. Each ad is one slide;
+                  tapping it opens the link. With no ads, the store shows no banner at all.
+                </p>
+
+                <div className="mt-4 max-w-2xl rounded-2xl bg-white p-5 shadow-sm">
+                  <h2 className="text-base font-black">Add an ad</h2>
+                  <div className="mt-3 grid gap-3">
+                    <input value={newAdTitle} onChange={(e) => setNewAdTitle(e.target.value)} placeholder="Title (optional — just for you, not shown on the store)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <div className="flex flex-col gap-2">
+                      {newAdUpload ? (
+                        <div className="flex items-center gap-3 rounded-xl border border-neutral-300 px-3 py-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={newAdUpload} alt="Uploaded ad preview" className="h-12 w-12 rounded-lg object-cover" />
+                          <p className="flex-1 text-xs font-semibold">Image uploaded — ready to save.</p>
+                          <button type="button" onClick={() => setNewAdUpload("")} className="rounded-full bg-neutral-200 px-3 py-1 text-xs font-bold">
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <label className="cursor-pointer rounded-full bg-black px-4 py-2 text-center text-sm font-bold text-white">
+                            {uploadingAd ? "Preparing image…" : "Upload image"}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                onNewAdImageFile(e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          <input value={newAdImage} onChange={(e) => setNewAdImage(e.target.value)} placeholder="Or paste an image URL" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                        </>
+                      )}
+                    </div>
+                    <input value={newAdLink} onChange={(e) => setNewAdLink(e.target.value)} placeholder="Link it opens when tapped (optional, e.g. https://…)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                  </div>
+                  <button onClick={addAd} className="mt-3 rounded-full bg-black px-5 py-2 text-sm font-bold text-white">
+                    Add ad
+                  </button>
+                </div>
+
+                <div className="mt-6">
+                  <h2 className="text-base font-black">Your ads ({ads.length})</h2>
+                  {ads.length === 0 ? (
+                    <p className="mt-2 text-sm text-neutral-500">No ads yet — the store shows no slideshow banner until you add one.</p>
+                  ) : (
+                    <div className="mt-3 space-y-3">
+                      {ads.map((a) => (
+                        <div key={a.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={a.image_url} alt={a.title || "Ad"} className="h-16 w-24 shrink-0 rounded-xl object-cover" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-bold">{a.title || "Untitled ad"}</p>
+                            {a.link_url ? (
+                              <p className="truncate text-xs text-neutral-500">{a.link_url}</p>
+                            ) : (
+                              <p className="text-xs text-neutral-500">No link — slide is not clickable</p>
+                            )}
+                            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${a.hidden ? "bg-neutral-200 text-neutral-600" : "bg-lime/60 text-black"}`}>
+                              {a.hidden ? "Hidden" : "Live"}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button onClick={() => toggleAdHidden(a)} className="rounded-full bg-neutral-200 px-3.5 py-2 text-xs font-bold">
+                              {a.hidden ? "Show" : "Hide"}
+                            </button>
+                            <button onClick={() => deleteAd(a)} className="rounded-full bg-red-100 px-3.5 py-2 text-xs font-bold text-red-700">
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
