@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = "https://deltastore.vercel.app";
+const SITE_URL = "https://d3ltad3mon-black-friday-store.vercel.app";
 
 // Only the public storefront is listed — /admin is deliberately excluded
 // (it is noindexed via app/admin/layout.tsx) and /api/* is not content.

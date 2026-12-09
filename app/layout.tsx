@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
-const SITE_URL = "https://deltastore.vercel.app";
+// Production domain: the Vercel project was renamed to "deltastore", but the
+// rename did NOT change the domain — the store still lives here, and
+// deltastore.vercel.app belongs to an unrelated site. Do not use it.
+const SITE_URL = "https://d3ltad3mon-black-friday-store.vercel.app";
 const SITE_NAME = "Deltastore";
 const SITE_DESCRIPTION =
   "Deltastore — services and tools at Black Friday prices. Open only on Fridays in December 2026 — Dec 4, 11, 18, 25. Pay on WhatsApp.";
