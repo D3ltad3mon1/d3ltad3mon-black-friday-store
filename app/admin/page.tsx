@@ -345,7 +345,7 @@ export default function AdminPage() {
       {/* Sidebar — desktop only; phones get the top bar below */}
       <aside className="hidden w-64 shrink-0 bg-neutral-900 p-4 text-white md:block">
         <div className="px-2 py-3">
-          <span className="bg-lime px-2 py-1 text-sm font-black text-black">D3LTAD3MON</span>
+          <span className="bg-lime px-2 py-1 text-sm font-black text-black">Deltastore</span>
           <p className="mt-2 text-[11px] font-bold tracking-widest text-neutral-400">ADMIN CONSOLE</p>
           <p className="text-[11px] text-neutral-500">Black Friday Store</p>
         </div>
@@ -376,7 +376,7 @@ export default function AdminPage() {
       {/* Top bar — phones only, like the shop's header */}
       <header className="sticky top-0 z-10 bg-neutral-900 text-white md:hidden">
         <div className="flex items-center justify-between gap-2 px-3 py-3">
-          <span className="bg-lime px-2 py-1 text-sm font-black text-black">D3LTAD3MON</span>
+          <span className="bg-lime px-2 py-1 text-sm font-black text-black">Deltastore</span>
           <a href="/" className="rounded-full border border-neutral-700 px-3 py-1.5 text-xs font-bold text-neutral-300">
             View store →
           </a>

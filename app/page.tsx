@@ -417,7 +417,7 @@ export default function Storefront() {
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <a href="/" className="flex items-center gap-2">
             <span className="bg-lime px-2 py-1 text-sm font-black tracking-tight text-black sm:text-base">
-              D3LTAD3MON
+              Deltastore
             </span>
             <span className="hidden text-[11px] font-bold leading-tight tracking-widest text-neutral-700 sm:block">
               BLACK FRIDAY
@@ -490,6 +490,9 @@ export default function Storefront() {
                 <img
                   src={a.image_url}
                   alt={a.title || "Advertisement"}
+                  width={1200}
+                  height={675}
+                  decoding="async"
                   className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]"
                 />
               );
@@ -639,7 +642,7 @@ export default function Storefront() {
                 <span className="block h-20 w-20 overflow-hidden rounded-full ring-4 ring-lime sm:h-24 sm:w-24">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo} alt={c} className="h-full w-full object-cover" />
+                    <img src={photo} alt={c} width={96} height={96} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center bg-neutral-100 text-xs font-bold">
                       {c}
@@ -694,8 +697,11 @@ export default function Storefront() {
                       <img
                         src={p.image_url}
                         alt={p.name}
+                        width={480}
+                        height={600}
                         className="aspect-[4/5] w-full object-cover"
                         loading="lazy"
+                        decoding="async"
                       />
                       {discount !== null && (
                         <span className="absolute left-2 top-2 rounded-full bg-lime px-2 py-1 text-[11px] font-black text-black">
@@ -754,7 +760,7 @@ export default function Storefront() {
       </main>
 
       {/* How it works */}
-      <section className="mx-auto max-w-7xl px-4 py-8">
+      <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-8">
         <h2 className="text-xl font-black sm:text-2xl">How it works</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
@@ -774,7 +780,7 @@ export default function Storefront() {
       </section>
 
       {/* Treasure hunt */}
-      <section className="mx-auto max-w-7xl px-4 py-8">
+      <section id="treasure-hunt" className="mx-auto max-w-7xl px-4 py-8">
         <div className="overflow-hidden rounded-3xl bg-black text-white">
           <div className="p-6 sm:p-8">
             <span className="inline-block rounded-full bg-lime px-3 py-1 text-xs font-black text-black">
@@ -850,7 +856,7 @@ export default function Storefront() {
       </section>
 
       {/* Reviews */}
-      <section className="mx-auto max-w-7xl px-4 py-8">
+      <section id="reviews" className="mx-auto max-w-7xl px-4 py-8">
         <h2 className="text-xl font-black sm:text-2xl">What customers say</h2>
         {reviews.length === 0 ? (
           <p className="mt-3 text-sm text-neutral-500">No reviews yet — be the first to share yours.</p>
@@ -902,7 +908,7 @@ export default function Storefront() {
       </section>
 
       {/* Request a custom service */}
-      <section className="mx-auto max-w-7xl px-4 py-8">
+      <section id="request" className="mx-auto max-w-7xl px-4 py-8">
         <div className="rounded-3xl bg-cream p-6 sm:p-8">
           <h2 className="text-xl font-black sm:text-2xl">Request a custom service</h2>
           <p className="mt-1 text-sm text-neutral-600">
@@ -941,13 +947,20 @@ export default function Storefront() {
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <span className="bg-lime px-2 py-1 text-sm font-black text-black">D3LTAD3MON</span>
+              <span className="bg-lime px-2 py-1 text-sm font-black text-black">Deltastore</span>
               <span className="ml-2 text-xs font-bold tracking-widest text-neutral-400">BLACK FRIDAY STORE</span>
             </div>
             <p className="text-xs text-neutral-400">
               Open only on Fridays in December 2026 — Dec 4, 11, 18, 25.
             </p>
           </div>
+          <nav className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-neutral-400" aria-label="Store sections">
+            <a href="#shop" className="hover:text-white">Shop</a>
+            <a href="#how-it-works" className="hover:text-white">How it works</a>
+            <a href="#treasure-hunt" className="hover:text-white">Treasure Hunt</a>
+            <a href="#reviews" className="hover:text-white">Reviews</a>
+            <a href="#request" className="hover:text-white">Request a custom service</a>
+          </nav>
           <p className="mt-6 text-xs text-neutral-500">
             Pay on WhatsApp after placing your order. Questions? Chat with us on WhatsApp.
           </p>
@@ -956,7 +969,7 @@ export default function Storefront() {
 
       {/* Floating WhatsApp button */}
       <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello D3LTAD3MON! I have a question about the Black Friday Store.")}`}
+        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello Deltastore! I have a question about the Black Friday Store.")}`}
         target="_blank"
         rel="noreferrer"
         className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg"
@@ -983,7 +996,7 @@ export default function Storefront() {
               {cartEntries.map((e) => (
                 <div key={e.product!.id} className="mb-3 flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={e.product!.image_url} alt={e.product!.name} className="h-16 w-16 rounded-xl object-cover" />
+                  <img src={e.product!.image_url} alt={e.product!.name} width={64} height={64} loading="lazy" decoding="async" className="h-16 w-16 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{e.product!.name}</p>
                     <p className="text-sm font-black">{formatNaira(e.product!.price_kobo!)}</p>
@@ -998,7 +1011,7 @@ export default function Storefront() {
               {hasGiftClaim && (
                 <div className="mb-3 flex items-center gap-3 rounded-2xl bg-lime/40 p-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/images/video-call.jpg" alt="Video Call App" className="h-16 w-16 rounded-xl object-cover" />
+                  <img src="/images/video-call.jpg" alt="Video Call App" width={64} height={64} loading="lazy" decoding="async" className="h-16 w-16 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">Video Call App (Treasure Hunt Gift)</p>
                     <p className="text-sm font-black">{formatNaira(GIFT_PRICE_KOBO)}</p>

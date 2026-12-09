@@ -1,4 +1,4 @@
-# D3LTAD3MON BLACK FRIDAY STORE
+# Deltastore — Black Friday Store
 
 Services and tools at Black Friday prices. Open only on Fridays in December 2026
 (Dec 4, 11, 18, 25, Africa/Lagos), with a live countdown, WhatsApp checkout and an

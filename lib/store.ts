@@ -92,7 +92,7 @@ export function whatsappOrderLink(order: {
   customer_name: string;
 }): string {
   const lines = [
-    `Hello D3LTAD3MON! I just placed an order on the Black Friday Store.`,
+    `Hello Deltastore! I just placed an order on the Black Friday Store.`,
     `Order: ${order.id}`,
     `Name: ${order.customer_name || "-"}`,
     ``,
