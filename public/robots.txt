@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://d3ltad3mon-black-friday-store.vercel.app/sitemap.xml
+Sitemap: https://d3ltastore.vercel.app/sitemap.xml
