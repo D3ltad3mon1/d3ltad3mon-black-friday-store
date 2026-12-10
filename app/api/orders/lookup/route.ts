@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+// GET /api/orders/lookup?order_id=… or ?phone=…
+// Public order lookup for the "My Orders" tab. Returns ONLY the order(s)
+// matching the supplied order id or phone number — never the full list.
+// Response fields are limited to what a customer needs to track an order.
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const orderId = (url.searchParams.get("order_id") ?? "").trim().slice(0, 80);
+  const phoneRaw = (url.searchParams.get("phone") ?? "").trim().slice(0, 40);
+
+  if (!orderId && !phoneRaw) {
+    return NextResponse.json(
+      { error: "Enter your order ID or your WhatsApp number to find your order." },
+      { status: 400 }
+    );
+  }
+
+  // Only the fields a customer needs — no internal columns.
+  const select = "id,items,total_kobo,customer_name,status,created_at";
+
+  if (orderId) {
+    const { data, error } = await supabase
+      .from("bfs_orders")
+      .select(select)
+      .eq("id", orderId)
+      .limit(1);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ orders: data ?? [] });
+  }
+
+  // Phone lookup: match on the last 10 digits so +234…, 234…, and 0… forms
+  // of the same number all find the same order.
+  const digits = phoneRaw.replace(/\D/g, "");
+  const tail = digits.slice(-10);
+  if (tail.length < 10) {
+    return NextResponse.json({ error: "That phone number looks incomplete." }, { status: 400 });
+  }
+  const { data, error } = await supabase
+    .from("bfs_orders")
+    .select(select)
+    .ilike("customer_phone", `%${tail}`)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ orders: data ?? [] });
+}

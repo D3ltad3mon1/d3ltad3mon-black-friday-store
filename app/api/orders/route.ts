@@ -4,8 +4,6 @@ import { isStoreOpen } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-const GIFT_PRICE_KOBO = 2_000_000; // Video Call App — ₦20,000
-
 function newId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -32,7 +30,6 @@ export async function POST(req: Request) {
   const customer_name = String(body.customer_name ?? "").slice(0, 120);
   const customer_phone = String(body.customer_phone ?? "").slice(0, 40);
   const visitor_id = String(body.visitor_id ?? "").slice(0, 80);
-  const gift_claim_id = body.gift_claim_id ? String(body.gift_claim_id) : null;
 
   // Store must be open (unless the owner forced it open).
   const { data: forceRow } = await supabase
@@ -71,30 +68,6 @@ export async function POST(req: Request) {
     total += p.price_kobo * qty;
   }
 
-  // Optional treasure-hunt gift: the hidden Video Call App at ₦20,000.
-  let giftClaim: { id: string; visitor_id: string; order_id: string | null } | null = null;
-  if (gift_claim_id) {
-    const { data: claim } = await supabase
-      .from("bfs_gift_claims")
-      .select("id,visitor_id,order_id")
-      .eq("id", gift_claim_id)
-      .maybeSingle();
-    if (!claim) return NextResponse.json({ error: "Gift claim not found." }, { status: 400 });
-    if (claim.order_id) return NextResponse.json({ error: "This gift was already used in an order." }, { status: 400 });
-    if (visitor_id && claim.visitor_id !== visitor_id) {
-      return NextResponse.json({ error: "This gift belongs to another visitor." }, { status: 400 });
-    }
-    giftClaim = claim;
-    orderItems.push({
-      product_id: "video-call-app-gift",
-      name: "Video Call App (Treasure Hunt Gift)",
-      price_kobo: GIFT_PRICE_KOBO,
-      qty: 1,
-      image_url: "/images/video-call.jpg",
-    });
-    total += GIFT_PRICE_KOBO;
-  }
-
   const orderId = newId("ord");
   const { data: order, error: insErr } = await supabase
     .from("bfs_orders")
@@ -105,15 +78,10 @@ export async function POST(req: Request) {
       customer_name,
       customer_phone,
       status: "placed",
-      gift_claim_id: giftClaim ? giftClaim.id : null,
     })
     .select("*")
     .single();
   if (insErr) return NextResponse.json({ error: insErr.message }, { status: 500 });
 
-  // Consume the gift claim so it cannot be ordered twice.
-  if (giftClaim) {
-    await supabase.from("bfs_gift_claims").update({ order_id: orderId }).eq("id", giftClaim.id);
-  }
   return NextResponse.json({ order });
 }

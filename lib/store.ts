@@ -85,14 +85,22 @@ export function countdownParts(target: Date, now: Date = new Date()): {
 }
 
 // Build a WhatsApp order message + link.
-export function whatsappOrderLink(order: {
-  id: string;
-  items: { name: string; qty: number; price_kobo: number }[];
-  total_kobo: number;
-  customer_name: string;
-}): string {
+// payMethod "lagos_life" says the customer will pay with Lagos Life money
+// so Craig can confirm it in the chat; otherwise it is a normal naira order.
+export function whatsappOrderLink(
+  order: {
+    id: string;
+    items: { name: string; qty: number; price_kobo: number }[];
+    total_kobo: number;
+    customer_name: string;
+  },
+  payMethod?: "whatsapp" | "lagos_life"
+): string {
   const lines = [
     `Hello Deltastore! I just placed an order on the Black Friday Store.`,
+    ...(payMethod === "lagos_life"
+      ? [`I will pay with Lagos Life money. Please confirm my payment.`]
+      : []),
     `Order: ${order.id}`,
     `Name: ${order.customer_name || "-"}`,
     ``,

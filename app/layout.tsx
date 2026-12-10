@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import PwaRegister from "./PwaRegister";
 
 // Canonical domain (verified live 2026-12-09): https://d3ltastore.vercel.app/
 // loads the store. The old https://d3ltad3mon-black-friday-store.vercel.app/
@@ -41,6 +42,20 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  // PWA — installable as an app (manifest + icons in /public).
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
   // Google Search Console verification: set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
   // in the Vercel env vars to the code from Search Console (HTML-tag method).
   // No code is set yet — leave the env var unset until Craig adds it.
@@ -67,6 +82,10 @@ const jsonLd = {
   areaServed: "NG",
 };
 
+export const viewport: Viewport = {
+  themeColor: "#C8F542",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -76,7 +95,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="bg-white text-ink antialiased">{children}</body>
+      <body className="bg-white text-ink antialiased">
+        <PwaRegister />
+        {children}
+      </body>
     </html>
   );
 }

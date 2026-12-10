@@ -53,11 +53,54 @@ export default function AdminPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [force, setForce] = useState<string | null>(null);
+  const [lagosLifeEnabled, setLagosLifeEnabled] = useState(false);
+  const [lagosLifeAmount, setLagosLifeAmount] = useState("");
+  // Admin passcode gate — the panel stays locked until the passcode is entered.
+  // Remembered for this browser session only (sessionStorage).
+  const [unlocked, setUnlocked] = useState(false);
+  const [passInput, setPassInput] = useState("");
+  const [passError, setPassError] = useState("");
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("bfs_admin_unlocked") === "1") setUnlocked(true);
+    } catch {
+      /* storage unavailable — stay locked */
+    }
+  }, []);
+
+  function tryUnlock() {
+    const entered = passInput.replace(/[\s-]/g, "");
+    if (entered === "08078074747") {
+      try {
+        sessionStorage.setItem("bfs_admin_unlocked", "1");
+      } catch {
+        /* ignore */
+      }
+      setUnlocked(true);
+      setPassError("");
+      setPassInput("");
+    } else {
+      setPassError("Wrong passcode. Try again.");
+    }
+  }
+
+  function lockAdmin() {
+    try {
+      sessionStorage.removeItem("bfs_admin_unlocked");
+    } catch {
+      /* ignore */
+    }
+    setUnlocked(false);
+    setPassInput("");
+    setPassError("");
+  }
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [normalDrafts, setNormalDrafts] = useState<Record<string, string>>({});
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
+  const [descDrafts, setDescDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("Design");
   const [newPrice, setNewPrice] = useState("");
@@ -87,20 +130,26 @@ export default function AdminPage() {
         const pd: Record<string, string> = {};
         const nd: Record<string, string> = {};
         const nm: Record<string, string> = {};
+        const dd: Record<string, string> = {};
         for (const p of pr.products as Product[]) {
           pd[p.id] = p.price_kobo === null ? "" : String(Math.round(p.price_kobo / 100));
           nd[p.id] = p.normal_price_kobo === null ? "" : String(Math.round(p.normal_price_kobo / 100));
           nm[p.id] = p.name;
+          dd[p.id] = p.description ?? "";
         }
         setPriceDrafts(pd);
         setNormalDrafts(nd);
         setNameDrafts(nm);
+        setDescDrafts(dd);
       }
       if (ad.ads) setAds(ad.ads);
       if (or.orders) setOrders(or.orders);
       if (rq.requests) setRequests(rq.requests);
       const mode = (st.settings?.force as { mode?: string } | undefined)?.mode ?? null;
       setForce(mode);
+      const ll = st.settings?.lagos_life as { enabled?: boolean; amount?: string } | undefined;
+      setLagosLifeEnabled(!!ll?.enabled);
+      setLagosLifeAmount(typeof ll?.amount === "string" ? ll.amount : ll?.amount != null ? String(ll.amount) : "");
     } catch {
       setMsg("Could not load the admin data. Check your connection and refresh.");
     } finally {
@@ -116,10 +165,11 @@ export default function AdminPage() {
     const price_kobo = nairaToKobo(priceDrafts[p.id] ?? "");
     const normal_price_kobo = nairaToKobo(normalDrafts[p.id] ?? "");
     const name = (nameDrafts[p.id] ?? "").trim() || p.name;
+    const description = (descDrafts[p.id] ?? p.description ?? "").trim().slice(0, 500);
     const r = await fetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo }),
+      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo, description }),
     });
     const j = await r.json();
     if (!r.ok) {
@@ -323,6 +373,25 @@ export default function AdminPage() {
     setMsg(mode === "open" ? "Store forced OPEN." : mode === "closed" ? "Store forced CLOSED." : "Force cleared — the store now follows the Friday calendar.");
   }
 
+  // "Pay with Lagos Life money" — Craig sets the amount himself.
+  // Stored in bfs_settings under key "lagos_life" as { enabled, amount }.
+  // The amount is kept as plain text so he can type whatever value he wants.
+  async function saveLagosLife() {
+    const amount = lagosLifeAmount.trim();
+    await fetch("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "lagos_life", value: { enabled: lagosLifeEnabled, amount } }),
+    });
+    setMsg(
+      lagosLifeEnabled
+        ? amount
+          ? `Lagos Life payment is ON — amount set to ${amount}.`
+          : "Lagos Life payment is ON. Add an amount so customers can see it."
+        : "Lagos Life payment is OFF."
+    );
+  }
+
   const liveProducts = products.filter((p) => !p.hidden);
   const revenue = orders.reduce((s, o) => s + o.total_kobo, 0);
   const needsAttention = [
@@ -339,6 +408,44 @@ export default function AdminPage() {
     { id: "requests", label: "Requests" },
     { id: "settings", label: "Store settings" },
   ];
+
+  // Passcode gate — nothing behind this point renders until unlocked.
+  if (!unlocked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-neutral-100 p-4 text-neutral-900">
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-sm">
+          <span className="bg-lime px-2 py-1 text-sm font-black text-black">Deltastore</span>
+          <h1 className="mt-4 text-xl font-black">Admin — enter passcode</h1>
+          <p className="mt-1 text-sm text-neutral-600">This area is locked. Enter the passcode to continue.</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              tryUnlock();
+            }}
+            className="mt-4"
+          >
+            <input
+              value={passInput}
+              onChange={(e) => setPassInput(e.target.value)}
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Passcode"
+              autoFocus
+              className="w-full rounded-xl border border-neutral-300 px-3 py-2.5 text-sm outline-none"
+            />
+            {passError && <p className="mt-2 text-sm font-semibold text-red-600">{passError}</p>}
+            <button type="submit" className="mt-3 w-full rounded-full bg-black py-3 text-sm font-black text-white">
+              Unlock admin
+            </button>
+          </form>
+          <a href="/" className="mt-4 block text-center text-sm font-bold text-neutral-500">
+            ← Back to store
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-neutral-100 text-neutral-900 md:flex-row">
@@ -368,6 +475,12 @@ export default function AdminPage() {
         >
           View store →
         </a>
+        <button
+          onClick={lockAdmin}
+          className="mt-2 block w-full rounded-lg border border-neutral-700 px-3 py-2.5 text-center text-sm font-bold text-neutral-300"
+        >
+          Lock admin
+        </button>
         <p className="mt-6 px-2 text-[11px] leading-relaxed text-neutral-500">
           This admin is a separate site from the shop. Customers never see it.
         </p>
@@ -493,7 +606,14 @@ export default function AdminPage() {
                                   onChange={(e) => setNameDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
                                   className="w-full max-w-[220px] rounded-lg border border-neutral-300 px-2 py-1 text-sm font-bold"
                                 />
-                                <p className="max-w-[220px] truncate text-xs text-neutral-500">{p.description}</p>
+                                <textarea
+                                  value={descDrafts[p.id] ?? p.description ?? ""}
+                                  onChange={(e) => setDescDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                                  rows={2}
+                                  maxLength={500}
+                                  placeholder="Description"
+                                  className="mt-1 w-full max-w-[220px] rounded-lg border border-neutral-300 px-2 py-1 text-xs text-neutral-600"
+                                />
                               </div>
                             </div>
                           </td>
@@ -566,7 +686,14 @@ export default function AdminPage() {
                             className="w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-sm font-bold"
                           />
                           <p className="text-xs text-neutral-500">{p.category}</p>
-                          <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{p.description}</p>
+                          <textarea
+                            value={descDrafts[p.id] ?? p.description ?? ""}
+                            onChange={(e) => setDescDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            rows={2}
+                            maxLength={500}
+                            placeholder="Description"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2 py-1.5 text-xs text-neutral-600"
+                          />
                           <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${p.hidden ? "bg-neutral-200 text-neutral-600" : "bg-lime/60 text-black"}`}>
                             {p.hidden ? "Hidden" : "Live"}
                           </span>
@@ -849,6 +976,38 @@ export default function AdminPage() {
                   </div>
                   <p className="mt-3 text-sm font-semibold">
                     Current: {force === "open" ? "Forced OPEN" : force === "closed" ? "Forced CLOSED" : "Following the Friday calendar"}
+                  </p>
+                  <h2 className="mt-6 text-base font-black">Pay with Lagos Life money</h2>
+                  <p className="mt-1 text-sm text-neutral-600">
+                    Lagos Life is a game that has money. Turn this on to offer it as a payment option, and set the amount yourself.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setLagosLifeEnabled(true)}
+                      className={`rounded-full px-4 py-2 text-sm font-bold ${lagosLifeEnabled ? "bg-lime text-black" : "bg-neutral-200"}`}
+                    >
+                      On
+                    </button>
+                    <button
+                      onClick={() => setLagosLifeEnabled(false)}
+                      className={`rounded-full px-4 py-2 text-sm font-bold ${!lagosLifeEnabled ? "bg-black text-white" : "bg-neutral-200"}`}
+                    >
+                      Off
+                    </button>
+                  </div>
+                  <label className="mt-3 block text-sm font-semibold">Amount (you set this)</label>
+                  <input
+                    value={lagosLifeAmount}
+                    onChange={(e) => setLagosLifeAmount(e.target.value)}
+                    placeholder="e.g. 50000"
+                    inputMode="decimal"
+                    className="mt-1 w-full max-w-xs rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none"
+                  />
+                  <button onClick={saveLagosLife} className="mt-3 rounded-full bg-black px-5 py-2 text-sm font-bold text-white">
+                    Save Lagos Life payment
+                  </button>
+                  <p className="mt-3 text-sm font-semibold">
+                    Current: {lagosLifeEnabled ? (lagosLifeAmount.trim() ? `ON — amount ${lagosLifeAmount.trim()}` : "ON — no amount set yet") : "OFF"}
                   </p>
                 </div>
               </div>
