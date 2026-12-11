@@ -565,13 +565,16 @@ export default function Storefront() {
             className="flex shrink-0 items-center gap-2"
             aria-label="Deltastore home"
           >
-            <span className="bg-lime px-2 py-1 text-sm font-black tracking-tight text-black sm:text-base">
-              Deltastore
-            </span>
-            <span className="hidden text-[11px] font-bold leading-tight tracking-widest text-neutral-700 sm:block">
-              BLACK FRIDAY
-              <br />
-              STORE
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/d3lta-mark.png"
+              alt="D3LTA STORE logo"
+              width={48}
+              height={44}
+              className="h-10 w-auto"
+            />
+            <span className="text-sm font-black tracking-tight text-black sm:text-base">
+              D3LTA STORE
             </span>
           </button>
           <span
@@ -929,15 +932,25 @@ export default function Storefront() {
           {/* Get the app (PWA) */}
           <section className="mx-auto max-w-7xl px-4 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-black p-5 text-white sm:p-6">
-              <div>
-                <h2 className="text-base font-black sm:text-lg">Get the Deltastore app</h2>
-                <p className="mt-1 text-xs text-neutral-300 sm:text-sm">
-                  Install it on your phone for faster shopping — no app store needed.
-                </p>
-                <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
-                  Android: tap the ⋮ menu, then “Install app” (or “Add to Home screen”).
-                  iPhone: tap Share, then “Add to Home Screen”.
-                </p>
+              <div className="flex items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/d3lta-logo-white.png"
+                  alt="D3LTA STORE logo"
+                  width={88}
+                  height={100}
+                  className="h-20 w-auto shrink-0"
+                />
+                <div>
+                  <h2 className="text-base font-black sm:text-lg">Get the Deltastore app</h2>
+                  <p className="mt-1 text-xs text-neutral-300 sm:text-sm">
+                    Install it on your phone for faster shopping — no app store needed.
+                  </p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
+                    Android: tap the ⋮ menu, then “Install app” (or “Add to Home screen”).
+                    iPhone: tap Share, then “Add to Home Screen”.
+                  </p>
+                </div>
               </div>
               {installPrompt && (
                 <button
@@ -954,9 +967,13 @@ export default function Storefront() {
           <footer className="bg-black px-4 py-10 text-white">
             <div className="mx-auto max-w-7xl">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <span className="bg-lime px-2 py-1 text-sm font-black text-black">Deltastore</span>
-                  <span className="ml-2 text-xs font-bold tracking-widest text-neutral-400">BLACK FRIDAY STORE</span>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-lime">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/d3lta-mark.png" alt="D3LTA STORE logo" width={28} height={26} className="h-6 w-auto" />
+                  </span>
+                  <span className="text-sm font-black tracking-tight text-white">D3LTA STORE</span>
+                  <span className="ml-1 text-xs font-bold tracking-widest text-neutral-400">BLACK FRIDAY STORE</span>
                 </div>
                 <p className="text-xs text-neutral-400">
                   Open only on Fridays in December 2026 — Dec 4, 11, 18, 25.
