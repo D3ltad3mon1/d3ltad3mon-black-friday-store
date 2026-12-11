@@ -88,40 +88,40 @@ function ProductCard({
         )}
       </button>
       <button onClick={() => onOpen(p.id)} className="mt-2 block text-left">
-        <h3 className="text-sm font-bold leading-snug">{p.name}</h3>
+        <h3 className="text-xs font-bold leading-snug">{p.name}</h3>
       </button>
-      <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{p.description}</p>
-      <div className="mt-1.5 flex items-baseline gap-2">
+      <p className="mt-0.5 line-clamp-1 text-[11px] text-neutral-500">{p.description}</p>
+      <div className="mt-1 flex items-baseline gap-1.5">
         {hasPrice ? (
           <>
-            <span className="text-base font-black">{formatNaira(p.price_kobo!)}</span>
+            <span className="text-sm font-black">{formatNaira(p.price_kobo!)}</span>
             {p.normal_price_kobo && p.normal_price_kobo > p.price_kobo! && (
-              <span className="text-xs text-neutral-400 line-through">
+              <span className="text-[11px] text-neutral-400 line-through">
                 {formatNaira(p.normal_price_kobo)}
               </span>
             )}
           </>
         ) : (
-          <span className="text-sm font-bold text-neutral-500">Price drops Friday</span>
+          <span className="text-xs font-bold text-neutral-500">Price drops Friday</span>
         )}
       </div>
       {hasPrice && (
-        <div className="mt-2">
+        <div className="mt-1.5">
           {qty === 0 ? (
             <button
               onClick={() => onAdd(p.id)}
               disabled={!storeOpen}
-              className={`w-full rounded-full py-2 text-sm font-bold ${
+              className={`w-full rounded-full py-1.5 text-xs font-bold ${
                 storeOpen ? "bg-black text-white" : "cursor-not-allowed bg-neutral-200 text-neutral-500"
               }`}
             >
               {storeOpen ? "Add to cart" : "Opens Friday"}
             </button>
           ) : (
-            <div className="flex items-center justify-between rounded-full border border-neutral-300 px-2 py-1">
-              <button onClick={() => onSetQty(p.id, qty - 1)} className="px-3 py-1 text-lg font-black" aria-label="Decrease quantity">−</button>
-              <span className="text-sm font-black">{qty}</span>
-              <button onClick={() => onSetQty(p.id, qty + 1)} className="px-3 py-1 text-lg font-black" aria-label="Increase quantity">+</button>
+            <div className="flex items-center justify-between rounded-full border border-neutral-300 px-1.5 py-0.5">
+              <button onClick={() => onSetQty(p.id, qty - 1)} className="px-2 py-0.5 text-base font-black" aria-label="Decrease quantity">−</button>
+              <span className="text-xs font-black">{qty}</span>
+              <button onClick={() => onSetQty(p.id, qty + 1)} className="px-2 py-0.5 text-base font-black" aria-label="Increase quantity">+</button>
             </div>
           )}
         </div>
@@ -801,14 +801,14 @@ export default function Storefront() {
                     View all →
                   </button>
                 </div>
-                <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
+                <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
                   {shelf.items.map((p) => (
                     <ProductCard
                       key={p.id}
                       p={p}
                       qty={cart[p.id] ?? 0}
                       storeOpen={storeOpen}
-                      className="w-[220px] shrink-0 sm:w-[240px]"
+                      className="w-[140px] shrink-0 sm:w-[150px]"
                       onAdd={addToCartWithLoading}
                       onSetQty={setQty}
                       onOpen={openDetail}
@@ -990,7 +990,7 @@ export default function Storefront() {
               No products match your search.
             </p>
           ) : (
-            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5">
               {visibleProducts.map((p) => (
                 <ProductCard
                   key={p.id}
