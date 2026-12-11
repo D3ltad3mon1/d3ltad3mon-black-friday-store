@@ -90,7 +90,7 @@ export function countdownParts(target: Date, now: Date = new Date()): {
 export function whatsappOrderLink(
   order: {
     id: string;
-    items: { name: string; qty: number; price_kobo: number }[];
+    items: { name: string; qty: number; price_kobo: number; lagos_life_price?: string | null }[];
     total_kobo: number;
     customer_name: string;
   },
@@ -104,9 +104,13 @@ export function whatsappOrderLink(
     `Order: ${order.id}`,
     `Name: ${order.customer_name || "-"}`,
     ``,
-    ...order.items.map(
-      (it) => `- ${it.name} x${it.qty} — ${formatNaira(it.price_kobo * it.qty)}`
-    ),
+    ...order.items.map((it) => {
+      const base = `- ${it.name} x${it.qty} — ${formatNaira(it.price_kobo * it.qty)}`;
+      // When paying with Lagos Life, show the per-product Lagos Life price too.
+      return payMethod === "lagos_life" && it.lagos_life_price
+        ? `${base} (Lagos Life: ${it.lagos_life_price})`
+        : base;
+    }),
     ``,
     `Total: ${formatNaira(order.total_kobo)}`,
     `Please confirm my order. Thank you!`,

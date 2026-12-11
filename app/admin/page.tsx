@@ -54,7 +54,6 @@ export default function AdminPage() {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [force, setForce] = useState<string | null>(null);
   const [lagosLifeEnabled, setLagosLifeEnabled] = useState(false);
-  const [lagosLifeAmount, setLagosLifeAmount] = useState("");
   // Admin passcode gate — the panel stays locked until the passcode is entered.
   // Remembered for this browser session only (sessionStorage).
   const [unlocked, setUnlocked] = useState(false);
@@ -124,6 +123,8 @@ export default function AdminPage() {
   const [normalDrafts, setNormalDrafts] = useState<Record<string, string>>({});
   const [nameDrafts, setNameDrafts] = useState<Record<string, string>>({});
   const [descDrafts, setDescDrafts] = useState<Record<string, string>>({});
+  // Lagos Life price per product (plain text Craig types; empty = hidden on the store).
+  const [lagosDrafts, setLagosDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("Design");
   const [newPrice, setNewPrice] = useState("");
@@ -132,6 +133,7 @@ export default function AdminPage() {
   const [uploadingNew, setUploadingNew] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [newDesc, setNewDesc] = useState("");
+  const [newLagos, setNewLagos] = useState("");
   const [newAdTitle, setNewAdTitle] = useState("");
   const [newAdImage, setNewAdImage] = useState("");
   const [newAdUpload, setNewAdUpload] = useState("");
@@ -154,25 +156,27 @@ export default function AdminPage() {
         const nd: Record<string, string> = {};
         const nm: Record<string, string> = {};
         const dd: Record<string, string> = {};
+        const lg: Record<string, string> = {};
         for (const p of pr.products as Product[]) {
           pd[p.id] = p.price_kobo === null ? "" : String(Math.round(p.price_kobo / 100));
           nd[p.id] = p.normal_price_kobo === null ? "" : String(Math.round(p.normal_price_kobo / 100));
           nm[p.id] = p.name;
           dd[p.id] = p.description ?? "";
+          lg[p.id] = p.lagos_life_price ?? "";
         }
         setPriceDrafts(pd);
         setNormalDrafts(nd);
         setNameDrafts(nm);
         setDescDrafts(dd);
+        setLagosDrafts(lg);
       }
       if (ad.ads) setAds(ad.ads);
       if (or.orders) setOrders(or.orders);
       if (rq.requests) setRequests(rq.requests);
       const mode = (st.settings?.force as { mode?: string } | undefined)?.mode ?? null;
       setForce(mode);
-      const ll = st.settings?.lagos_life as { enabled?: boolean; amount?: string } | undefined;
+      const ll = st.settings?.lagos_life as { enabled?: boolean } | undefined;
       setLagosLifeEnabled(!!ll?.enabled);
-      setLagosLifeAmount(typeof ll?.amount === "string" ? ll.amount : ll?.amount != null ? String(ll.amount) : "");
     } catch {
       setMsg("Could not load the admin data. Check your connection and refresh.");
     } finally {
@@ -189,10 +193,11 @@ export default function AdminPage() {
     const normal_price_kobo = nairaToKobo(normalDrafts[p.id] ?? "");
     const name = (nameDrafts[p.id] ?? "").trim() || p.name;
     const description = (descDrafts[p.id] ?? p.description ?? "").trim().slice(0, 500);
+    const lagos_life_price = (lagosDrafts[p.id] ?? "").trim().slice(0, 40);
     const r = await adminFetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo, description }),
+      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo, description, lagos_life_price }),
     });
     const j = await r.json();
     if (!r.ok) {
@@ -233,6 +238,7 @@ export default function AdminPage() {
         price_kobo: nairaToKobo(newPrice),
         image_url: newUpload || newImage.trim(),
         description: newDesc.trim(),
+        lagos_life_price: newLagos.trim(),
       }),
     });
     const j = await r.json();
@@ -246,6 +252,7 @@ export default function AdminPage() {
     setNewImage("");
     setNewUpload("");
     setNewDesc("");
+    setNewLagos("");
     loadAll();
   }
 
@@ -396,21 +403,19 @@ export default function AdminPage() {
     setMsg(mode === "open" ? "Store forced OPEN." : mode === "closed" ? "Store forced CLOSED." : "Force cleared — the store now follows the Friday calendar.");
   }
 
-  // "Pay with Lagos Life money" — Craig sets the amount himself.
-  // Stored in bfs_settings under key "lagos_life" as { enabled, amount }.
-  // The amount is kept as plain text so he can type whatever value he wants.
+  // "Pay with Lagos Life money" — just an on/off switch now.
+  // The amount is set per product in the Products tab (Lagos Life price);
+  // a product with no Lagos Life price shows nothing on the store.
+  // Stored in bfs_settings under key "lagos_life" as { enabled }.
   async function saveLagosLife() {
-    const amount = lagosLifeAmount.trim();
     await adminFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: "lagos_life", value: { enabled: lagosLifeEnabled, amount } }),
+      body: JSON.stringify({ key: "lagos_life", value: { enabled: lagosLifeEnabled } }),
     });
     setMsg(
       lagosLifeEnabled
-        ? amount
-          ? `Lagos Life payment is ON — amount set to ${amount}.`
-          : "Lagos Life payment is ON. Add an amount so customers can see it."
+        ? "Lagos Life payment is ON — set each product's Lagos Life price in the Products tab."
         : "Lagos Life payment is OFF."
     );
   }
@@ -602,7 +607,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-2xl font-black">Products</h1>
                 <p className="mt-1 text-sm text-neutral-600">
-                  Tap a product&apos;s name to rename it, and set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered.
+                  Tap a product&apos;s name to rename it, and set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered. Add a Lagos Life price to show it right under the price on the store — leave it empty and nothing shows for that product.
                 </p>
                 <div className="mt-4 hidden overflow-x-auto rounded-2xl bg-white shadow-sm md:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
@@ -612,6 +617,7 @@ export default function AdminPage() {
                         <th className="px-4 py-3">Category</th>
                         <th className="px-4 py-3">Price (₦)</th>
                         <th className="px-4 py-3">Normal price (₦)</th>
+                        <th className="px-4 py-3">Lagos Life price</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3">Actions</th>
                       </tr>
@@ -658,6 +664,15 @@ export default function AdminPage() {
                               inputMode="numeric"
                               className="w-24 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
                             />
+                          </td>
+                          <td className="px-4 py-3">
+                            <input
+                              value={lagosDrafts[p.id] ?? ""}
+                              onChange={(e) => setLagosDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                              placeholder="—"
+                              className="w-24 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm"
+                            />
+                            <p className="mt-0.5 text-[11px] text-neutral-400">Empty = hidden</p>
                           </td>
                           <td className="px-4 py-3">
                             <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${p.hidden ? "bg-neutral-200 text-neutral-600" : "bg-lime/60 text-black"}`}>
@@ -744,6 +759,15 @@ export default function AdminPage() {
                           />
                         </label>
                       </div>
+                      <label className="mt-2 block text-xs font-bold text-neutral-500">
+                        Lagos Life price (leave empty to hide it on the store)
+                        <input
+                          value={lagosDrafts[p.id] ?? ""}
+                          onChange={(e) => setLagosDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                          placeholder="e.g. 5000"
+                          className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900"
+                        />
+                      </label>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         <button onClick={() => saveProduct(p)} className="rounded-full bg-black px-3.5 py-2 text-xs font-bold text-white">
                           Save
@@ -781,6 +805,7 @@ export default function AdminPage() {
                       ))}
                     </select>
                     <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Price in Naira (leave empty = not set)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newLagos} onChange={(e) => setNewLagos(e.target.value)} placeholder="Lagos Life price (leave empty = hidden)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <div className="flex flex-col gap-2">
                       {newUpload ? (
                         <div className="flex items-center gap-3 rounded-xl border border-neutral-300 px-3 py-2">
@@ -1002,7 +1027,7 @@ export default function AdminPage() {
                   </p>
                   <h2 className="mt-6 text-base font-black">Pay with Lagos Life money</h2>
                   <p className="mt-1 text-sm text-neutral-600">
-                    Lagos Life is a game that has money. Turn this on to offer it as a payment option, and set the amount yourself.
+                    Lagos Life is a game that has money. Turn this on to offer it as a payment option. The price is set per product — in the Products tab, add a Lagos Life price under each product you want it on. A product with no Lagos Life price shows nothing.
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
@@ -1018,19 +1043,11 @@ export default function AdminPage() {
                       Off
                     </button>
                   </div>
-                  <label className="mt-3 block text-sm font-semibold">Amount (you set this)</label>
-                  <input
-                    value={lagosLifeAmount}
-                    onChange={(e) => setLagosLifeAmount(e.target.value)}
-                    placeholder="e.g. 50000"
-                    inputMode="decimal"
-                    className="mt-1 w-full max-w-xs rounded-xl border border-neutral-300 px-3 py-2 text-sm outline-none"
-                  />
                   <button onClick={saveLagosLife} className="mt-3 rounded-full bg-black px-5 py-2 text-sm font-bold text-white">
                     Save Lagos Life payment
                   </button>
                   <p className="mt-3 text-sm font-semibold">
-                    Current: {lagosLifeEnabled ? (lagosLifeAmount.trim() ? `ON — amount ${lagosLifeAmount.trim()}` : "ON — no amount set yet") : "OFF"}
+                    Current: {lagosLifeEnabled ? "ON" : "OFF"}
                   </p>
                 </div>
               </div>

@@ -105,6 +105,11 @@ function ProductCard({
           <span className="text-xs font-bold text-neutral-500">Price drops Friday</span>
         )}
       </div>
+      {(p.lagos_life_price ?? "").trim() && (
+        <p className="mt-1 inline-block rounded-full bg-lime/60 px-2 py-0.5 text-[11px] font-bold text-black">
+          Lagos Life: {p.lagos_life_price!.trim()}
+        </p>
+      )}
       {hasPrice && (
         <div className="mt-1.5">
           {qty === 0 ? (
@@ -145,7 +150,7 @@ export default function Storefront() {
   const [visitorId, setVisitorId] = useState("");
   const [orderSuccess, setOrderSuccess] = useState<{
     id: string;
-    items: { name: string; qty: number; price_kobo: number }[];
+    items: { name: string; qty: number; price_kobo: number; lagos_life_price?: string | null }[];
     total_kobo: number;
     customer_name: string;
     payMethod: PayMethod;
@@ -165,8 +170,9 @@ export default function Storefront() {
 
   // App interface state.
   const [tab, setTab] = useState<Tab>("home");
-  // "Pay with Lagos Life money" — set by Craig in Admin (Store settings).
-  const [lagosLife, setLagosLife] = useState<{ enabled: boolean; amount: string } | null>(null);
+  // "Pay with Lagos Life money" — Craig turns it on in Admin (Store settings).
+  // The price itself is set per product in the admin Products tab.
+  const [lagosLife, setLagosLife] = useState<{ enabled: boolean } | null>(null);
   const [payMethod, setPayMethod] = useState<PayMethod>("whatsapp");
   // Branded loading screen shown briefly when a product is tapped.
   const [loadingItem, setLoadingItem] = useState(false);
@@ -231,16 +237,13 @@ export default function Storefront() {
     }
   }, []);
 
-  // Store settings — currently only used for the Lagos Life payment option.
+  // Store settings — currently only used for the Lagos Life payment toggle.
   const loadSettings = useCallback(async () => {
     try {
       const r = await fetch("/api/settings");
       const j = await r.json();
-      const ll = j.settings?.lagos_life as { enabled?: boolean; amount?: string } | undefined;
-      setLagosLife({
-        enabled: !!ll?.enabled,
-        amount: typeof ll?.amount === "string" ? ll.amount : ll?.amount != null ? String(ll.amount) : "",
-      });
+      const ll = j.settings?.lagos_life as { enabled?: boolean } | undefined;
+      setLagosLife({ enabled: !!ll?.enabled });
     } catch {
       /* ignore — payment stays WhatsApp-only */
     }
@@ -341,8 +344,12 @@ export default function Storefront() {
   const cartCount = cartEntries.reduce((s, e) => s + e.qty, 0);
   const cartTotal = cartEntries.reduce((s, e) => s + (e.product?.price_kobo ?? 0) * e.qty, 0);
 
-  // Lagos Life is offered only when Craig turned it on AND set an amount.
-  const lagosLifeOn = !!lagosLife?.enabled && lagosLife.amount.trim().length > 0;
+  // Lagos Life is offered only when Craig turned it on AND at least one
+  // item in the cart has a Lagos Life price set on that product.
+  const cartLagosItems = cartEntries.filter(
+    (e) => (e.product?.lagos_life_price ?? "").trim().length > 0
+  );
+  const lagosLifeOn = !!lagosLife?.enabled && cartLagosItems.length > 0;
 
   function addToCart(id: string) {
     const p = productById.get(id);
@@ -1235,8 +1242,13 @@ export default function Storefront() {
                       }`}
                     >
                       Pay with Lagos Life money
-                      <span className="block text-xs font-semibold text-neutral-500">
-                        Amount: {lagosLife!.amount.trim()}
+                      <span className="mt-1 block text-xs font-semibold text-neutral-500">
+                        {cartLagosItems.map((e) => (
+                          <span key={e.product!.id} className="block">
+                            {e.product!.name}: {e.product!.lagos_life_price!.trim()}
+                            {e.qty > 1 ? ` × ${e.qty}` : ""}
+                          </span>
+                        ))}
                       </span>
                     </button>
                   )}
@@ -1333,6 +1345,11 @@ export default function Storefront() {
                   <span className="text-base font-bold text-neutral-500">Price drops Friday</span>
                 )}
               </div>
+              {(detailProduct.lagos_life_price ?? "").trim() && (
+                <p className="mt-2 inline-block rounded-full bg-lime/60 px-3 py-1 text-sm font-bold text-black">
+                  Lagos Life: {detailProduct.lagos_life_price!.trim()}
+                </p>
+              )}
               {detailProduct.description && (
                 <p className="mt-3 text-sm leading-relaxed text-neutral-700">{detailProduct.description}</p>
               )}

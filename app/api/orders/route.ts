@@ -53,12 +53,12 @@ export async function POST(req: Request) {
   const ids = body.items.map((it: { product_id: string }) => String(it.product_id));
   const { data: products, error: prodErr } = await supabase
     .from("bfs_products")
-    .select("id,name,price_kobo,image_url,hidden")
+    .select("id,name,price_kobo,image_url,hidden,lagos_life_price")
     .in("id", ids);
   if (prodErr) return NextResponse.json({ error: prodErr.message }, { status: 500 });
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
 
-  const orderItems: { product_id: string; name: string; price_kobo: number; qty: number; image_url: string }[] = [];
+  const orderItems: { product_id: string; name: string; price_kobo: number; qty: number; image_url: string; lagos_life_price: string | null }[] = [];
   let total = 0;
   for (const it of body.items) {
     const pid = String(it.product_id);
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     if (p.price_kobo === null || p.price_kobo === undefined) {
       return NextResponse.json({ error: `Price not set yet for ${p.name}.` }, { status: 400 });
     }
-    orderItems.push({ product_id: pid, name: p.name, price_kobo: p.price_kobo, qty, image_url: p.image_url });
+    orderItems.push({ product_id: pid, name: p.name, price_kobo: p.price_kobo, qty, image_url: p.image_url, lagos_life_price: (p.lagos_life_price as string | null) ?? null });
     total += p.price_kobo * qty;
   }
 

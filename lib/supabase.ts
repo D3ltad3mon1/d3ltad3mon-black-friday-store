@@ -23,6 +23,9 @@ export type Product = {
   normal_price_kobo: number | null;
   image_url: string;
   description: string;
+  // Lagos Life price Craig sets per product (plain text, e.g. "5000").
+  // Null/empty means no Lagos Life price — nothing shows for that product.
+  lagos_life_price: string | null;
   hidden: boolean;
   sort_order: number;
   created_at?: string;

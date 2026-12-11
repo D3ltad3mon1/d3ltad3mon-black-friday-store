@@ -42,6 +42,8 @@ export async function POST(req: Request) {
       normal_price_kobo,
       image_url: String(body?.image_url ?? "").trim() || "/images/placeholder.jpg",
       description: String(body?.description ?? "").trim().slice(0, 500),
+      // Lagos Life price is optional plain text — empty means "no Lagos Life price".
+      lagos_life_price: String(body?.lagos_life_price ?? "").trim().slice(0, 40) || null,
       hidden: false,
       sort_order: 99,
     })
@@ -69,6 +71,10 @@ export async function PATCH(req: Request) {
   }
   if (body?.image_url !== undefined) patch.image_url = String(body.image_url).trim();
   if (body?.description !== undefined) patch.description = String(body.description).trim().slice(0, 500);
+  if (body?.lagos_life_price !== undefined) {
+    const ll = String(body.lagos_life_price ?? "").trim().slice(0, 40);
+    patch.lagos_life_price = ll || null;
+  }
   if (body?.hidden !== undefined) patch.hidden = !!body.hidden;
   if (body?.sort_order !== undefined) patch.sort_order = Math.floor(Number(body.sort_order) || 0);
   const { data, error } = await supabase.from("bfs_products").update(patch).eq("id", id).select("*").single();
