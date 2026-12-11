@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { isStoreOpen } from "@/lib/store";
+import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,10 @@ function newId(prefix: string): string {
 }
 
 // GET /api/orders — list orders (admin), newest first.
-export async function GET() {
+// Admin-only: requires the admin passcode header — see lib/admin-auth.ts.
+// (POST below stays public: it is the customer checkout.)
+export async function GET(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const { data, error } = await supabase
     .from("bfs_orders")
     .select("*")

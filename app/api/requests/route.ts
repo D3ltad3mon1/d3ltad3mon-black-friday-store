@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,10 @@ function newId(prefix: string): string {
 }
 
 // GET /api/requests — list custom service requests (admin), newest first.
-export async function GET() {
+// Admin-only: requires the admin passcode header — see lib/admin-auth.ts.
+// (POST below stays public: it is a visitor submitting a request.)
+export async function GET(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const { data, error } = await supabase
     .from("bfs_service_requests")
     .select("*")

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 // Admin ad management (separate admin site calls these).
+// Every handler requires the admin passcode header — see lib/admin-auth.ts.
 // POST — create an ad: { title?, image_url, link_url? }
 // PATCH — update an ad by id: { id, ...fields }
 // DELETE — delete an ad: ?id=…
@@ -17,6 +19,7 @@ function slugify(title: string): string {
 }
 
 export async function POST(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const body = await req.json().catch(() => null);
   const image_url = String(body?.image_url ?? "").trim();
   if (!image_url) return NextResponse.json({ error: "An ad needs an image." }, { status: 400 });
@@ -39,6 +42,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const body = await req.json().catch(() => null);
   const id = String(body?.id ?? "");
   if (!id) return NextResponse.json({ error: "Missing ad id." }, { status: 400 });
@@ -54,6 +58,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const url = new URL(req.url);
   const id = url.searchParams.get("id") ?? "";
   if (!id) return NextResponse.json({ error: "Missing ad id." }, { status: 400 });
@@ -63,7 +68,8 @@ export async function DELETE(req: Request) {
 }
 
 // GET — all ads including hidden ones (admin view).
-export async function GET() {
+export async function GET(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const { data, error } = await supabase
     .from("bfs_ads")
     .select("*")

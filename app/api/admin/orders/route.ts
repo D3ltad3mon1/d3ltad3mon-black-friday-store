@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 // PATCH /api/admin/orders — update an order status: { id, status }
+// Requires the admin passcode header — see lib/admin-auth.ts.
 export async function PATCH(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const body = await req.json().catch(() => null);
   const id = String(body?.id ?? "");
   const status = String(body?.status ?? "").trim().slice(0, 40);

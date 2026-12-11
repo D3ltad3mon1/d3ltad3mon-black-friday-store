@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 // Admin product management (separate admin site calls these).
+// Every handler requires the admin passcode header — see lib/admin-auth.ts.
 // POST — create a product: { name, category, price_kobo|null, normal_price_kobo|null, image_url, description }
 // PATCH — update a product by id: { id, ...fields }
 // DELETE — delete a product: ?id=…
@@ -17,6 +19,7 @@ function slugify(name: string): string {
 }
 
 export async function POST(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const body = await req.json().catch(() => null);
   const name = String(body?.name ?? "").trim().slice(0, 100);
   if (!name) return NextResponse.json({ error: "Product name is required." }, { status: 400 });
@@ -49,6 +52,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const body = await req.json().catch(() => null);
   const id = String(body?.id ?? "");
   if (!id) return NextResponse.json({ error: "Missing product id." }, { status: 400 });
@@ -73,6 +77,7 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const url = new URL(req.url);
   const id = url.searchParams.get("id") ?? "";
   if (!id) return NextResponse.json({ error: "Missing product id." }, { status: 400 });
@@ -82,7 +87,8 @@ export async function DELETE(req: Request) {
 }
 
 // GET — all products including hidden ones (admin view).
-export async function GET() {
+export async function GET(req: Request) {
+  if (!isAdminRequest(req)) return adminUnauthorized();
   const { data, error } = await supabase
     .from("bfs_products")
     .select("*")

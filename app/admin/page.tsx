@@ -74,6 +74,10 @@ export default function AdminPage() {
     if (entered === "08078074747") {
       try {
         sessionStorage.setItem("bfs_admin_unlocked", "1");
+        // Keep the passcode for this browser session only. The admin page
+        // sends it automatically on every admin API call, so Craig types
+        // it once to unlock and never again while he works.
+        sessionStorage.setItem("bfs_admin_passcode", entered);
       } catch {
         /* ignore */
       }
@@ -88,12 +92,31 @@ export default function AdminPage() {
   function lockAdmin() {
     try {
       sessionStorage.removeItem("bfs_admin_unlocked");
+      sessionStorage.removeItem("bfs_admin_passcode");
     } catch {
       /* ignore */
     }
     setUnlocked(false);
     setPassInput("");
     setPassError("");
+  }
+
+  // Admin API calls go through here so the passcode header is attached
+  // automatically — no typing it again for each add/edit.
+  function adminFetch(input: string, init?: RequestInit): Promise<Response> {
+    let passcode = "";
+    try {
+      passcode = sessionStorage.getItem("bfs_admin_passcode") ?? "";
+    } catch {
+      /* ignore */
+    }
+    return fetch(input, {
+      ...init,
+      headers: {
+        ...(init?.headers ?? {}),
+        "x-admin-passcode": passcode,
+      },
+    });
   }
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
@@ -119,11 +142,11 @@ export default function AdminPage() {
     setLoading(true);
     try {
       const [pr, ad, or, rq, st] = await Promise.all([
-        fetch("/api/admin/products").then((r) => r.json()),
-        fetch("/api/admin/ads").then((r) => r.json()),
-        fetch("/api/orders").then((r) => r.json()),
-        fetch("/api/requests").then((r) => r.json()),
-        fetch("/api/settings").then((r) => r.json()),
+        adminFetch("/api/admin/products").then((r) => r.json()),
+        adminFetch("/api/admin/ads").then((r) => r.json()),
+        adminFetch("/api/orders").then((r) => r.json()),
+        adminFetch("/api/requests").then((r) => r.json()),
+        adminFetch("/api/settings").then((r) => r.json()),
       ]);
       if (pr.products) {
         setProducts(pr.products);
@@ -166,7 +189,7 @@ export default function AdminPage() {
     const normal_price_kobo = nairaToKobo(normalDrafts[p.id] ?? "");
     const name = (nameDrafts[p.id] ?? "").trim() || p.name;
     const description = (descDrafts[p.id] ?? p.description ?? "").trim().slice(0, 500);
-    const r = await fetch("/api/admin/products", {
+    const r = await adminFetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo, description }),
@@ -181,7 +204,7 @@ export default function AdminPage() {
   }
 
   async function toggleHidden(p: Product) {
-    await fetch("/api/admin/products", {
+    await adminFetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: p.id, hidden: !p.hidden }),
@@ -191,7 +214,7 @@ export default function AdminPage() {
 
   async function deleteProduct(p: Product) {
     if (!window.confirm(`Delete ${p.name}? This cannot be undone.`)) return;
-    await fetch(`/api/admin/products?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
+    await adminFetch(`/api/admin/products?id=${encodeURIComponent(p.id)}`, { method: "DELETE" });
     setMsg(`${p.name} deleted.`);
     loadAll();
   }
@@ -201,7 +224,7 @@ export default function AdminPage() {
       setMsg("Give the new product a name.");
       return;
     }
-    const r = await fetch("/api/admin/products", {
+    const r = await adminFetch("/api/admin/products", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -261,7 +284,7 @@ export default function AdminPage() {
     setUploadingId(p.id);
     try {
       const dataUrl = await fileToImageDataUrl(file);
-      const r = await fetch("/api/admin/products", {
+      const r = await adminFetch("/api/admin/products", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: p.id, image_url: dataUrl }),
@@ -285,7 +308,7 @@ export default function AdminPage() {
       setMsg("Add an image for the ad first — upload one or paste an image URL.");
       return;
     }
-    const r = await fetch("/api/admin/ads", {
+    const r = await adminFetch("/api/admin/ads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -330,7 +353,7 @@ export default function AdminPage() {
   }
 
   async function toggleAdHidden(a: Ad) {
-    await fetch("/api/admin/ads", {
+    await adminFetch("/api/admin/ads", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: a.id, hidden: !a.hidden }),
@@ -340,13 +363,13 @@ export default function AdminPage() {
 
   async function deleteAd(a: Ad) {
     if (!window.confirm(`Delete this ad? This cannot be undone.`)) return;
-    await fetch(`/api/admin/ads?id=${encodeURIComponent(a.id)}`, { method: "DELETE" });
+    await adminFetch(`/api/admin/ads?id=${encodeURIComponent(a.id)}`, { method: "DELETE" });
     setMsg("Ad deleted.");
     loadAll();
   }
 
   async function setOrderStatus(o: Order, status: string) {
-    await fetch("/api/admin/orders", {
+    await adminFetch("/api/admin/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: o.id, status }),
@@ -355,7 +378,7 @@ export default function AdminPage() {
   }
 
   async function setRequestStatus(rq: ServiceRequest, status: string) {
-    await fetch("/api/admin/requests", {
+    await adminFetch("/api/admin/requests", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: rq.id, status }),
@@ -364,7 +387,7 @@ export default function AdminPage() {
   }
 
   async function setForceMode(mode: string | null) {
-    await fetch("/api/settings", {
+    await adminFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key: "force", value: { mode } }),
@@ -378,7 +401,7 @@ export default function AdminPage() {
   // The amount is kept as plain text so he can type whatever value he wants.
   async function saveLagosLife() {
     const amount = lagosLifeAmount.trim();
-    await fetch("/api/settings", {
+    await adminFetch("/api/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ key: "lagos_life", value: { enabled: lagosLifeEnabled, amount } }),
