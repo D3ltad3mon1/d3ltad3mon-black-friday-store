@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaRegister from "./PwaRegister";
+import { Analytics } from "@vercel/analytics/next";
 
 // Canonical domain (verified live 2026-12-09): https://d3ltastore.vercel.app/
 // loads the store. The old https://d3ltad3mon-black-friday-store.vercel.app/
@@ -98,6 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-white text-ink antialiased">
         <PwaRegister />
         {children}
+        <Analytics />
       </body>
     </html>
   );
