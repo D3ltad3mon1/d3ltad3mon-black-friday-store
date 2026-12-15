@@ -90,12 +90,73 @@ function Logo({ dark = false, small = false }: { dark?: boolean; small?: boolean
   );
 }
 
+// Shelf scroll positions survive re-renders/remounts (nested Shelf
+// remounts when Storefront re-renders, which used to reset scrollLeft
+// to 0 — shelves "spun back" while sliding, Craig 2026-12-15).
+const shelfScrollLeft = new Map<string, number>();
+
+// Isolated 1s countdown: previously `now` ticked in Storefront every
+// second, remounting nested Shelf/ProductCard and snapping shelves back.
+function AnnouncementBar() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60000); // Friday flip only; countdown ticks in AnnouncementBar
+    return () => clearInterval(t);
+  }, []);
+  const friday = isFridayLagos(now);
+  const c = countdownParts(nextFridayLagos(now), now);
+  return (
+    <div className="bg-lime px-3 py-2 text-center text-[12px] font-black tracking-wide text-black sm:text-[13px]">
+      {friday
+        ? "🔥 FRIDAY DISCOUNT PRICES ARE LIVE — TODAY ONLY"
+        : `Open every day · Friday discount prices drop in ${c.days}d ${pad(c.hours)}h ${pad(c.minutes)}m ${pad(c.seconds)}s`}
+    </div>
+  );
+}
+
+// Isolated ads carousel: its 5s slide timer no longer re-renders Storefront.
+function AdsCarousel({ ads }: { ads: Ad[] }) {
+  const [slide, setSlide] = useState(0);
+  useEffect(() => {
+    if (ads.length <= 1) return;
+    const t = setInterval(() => setSlide((v) => (v + 1) % ads.length), 5000);
+    return () => clearInterval(t);
+  }, [ads.length]);
+  if (!ads.length) return null;
+  return (
+    <section className="mx-auto max-w-7xl px-4 pt-4" aria-label="Promotions">
+      <div className="relative overflow-hidden rounded-3xl">
+        {ads.map((a, i) => (
+          <div key={a.id} className={i === slide ? "block" : "hidden"}>
+            {a.link_url ? (
+              <a href={a.link_url} target="_blank" rel="noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.image_url} alt={a.title || "Promotion"} width={1200} height={675} draggable={false} className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]" />
+              </a>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={a.image_url} alt={a.title || "Promotion"} width={1200} height={675} draggable={false} className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]" />
+            )}
+          </div>
+        ))}
+        {ads.length > 1 && (
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {ads.map((a, i) => (
+              <button key={a.id} onClick={() => setSlide(i)} aria-label={`Promotion ${i + 1}`}
+                className={`h-2 rounded-full transition-all ${i === slide ? "w-6 bg-lime" : "w-2 bg-white/60"}`} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function Storefront() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [ads, setAds] = useState<Ad[]>([]);
-  const [slide, setSlide] = useState(0);
   const [view, setView] = useState<View>("home");
   const [section, setSection] = useState<Section>("apps");
   const [edition, setEdition] = useState<string>("All");
@@ -219,7 +280,7 @@ export default function Storefront() {
       setWishlist(JSON.parse(localStorage.getItem("deltastore_wishlist") || "[]"));
       setRecent(JSON.parse(localStorage.getItem("deltastore_recent") || "[]"));
     } catch { /* ignore */ }
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNow(new Date()), 60000); // Friday flip only; countdown ticks in AnnouncementBar
     const onScroll = () => setShowTop(window.scrollY > 700);
     window.addEventListener("scroll", onScroll, { passive: true });
     const onInstall = (e: Event) => { e.preventDefault(); setInstallPrompt(e); };
@@ -237,11 +298,6 @@ export default function Storefront() {
   useEffect(() => {
     try { localStorage.setItem("deltastore_wishlist", JSON.stringify(wishlist)); } catch { /* ignore */ }
   }, [wishlist]);
-  useEffect(() => {
-    if (ads.length <= 1) return;
-    const t = setInterval(() => setSlide((s) => (s + 1) % ads.length), 5000);
-    return () => clearInterval(t);
-  }, [ads.length]);
 
   // ---- auth ----
   const syncProfile = useCallback(async (email: string, justSignedIn = false) => {
@@ -649,7 +705,6 @@ export default function Storefront() {
     }
   }
 
-  const fridayCountdown = countdownParts(nextFridayLagos(now), now);
   const heroProduct = products[0];
   const inputCls = "w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm text-black outline-none focus:border-black dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:focus:border-lime";
   const chipCls = (active: boolean) =>
@@ -699,7 +754,7 @@ export default function Storefront() {
         <div className="relative overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900">
           <button onClick={() => openDetail(p)} className="block w-full text-left" aria-label={`View ${p.name}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imgs[imgIdx]} alt={p.name} width={480} height={600} loading="lazy" decoding="async"
+            <img src={imgs[imgIdx]} alt={p.name} width={480} height={600} loading="lazy" decoding="async" draggable={false}
               className="zoomable aspect-[4/5] w-full object-cover" />
           </button>
           {discount !== null && (
@@ -746,15 +801,36 @@ export default function Storefront() {
   }
 
   function Shelf({ title, items, action }: { title: string; items: Product[]; action?: () => void }) {
+    const rowRef = useRef<HTMLDivElement | null>(null);
     if (!items.length) return null;
+    const scrollByPage = (dir: 1 | -1) => {
+      const el = rowRef.current;
+      if (el) el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: "smooth" });
+    };
     return (
       <section className="mx-auto max-w-7xl px-4 py-6">
-        <div className="mb-4 flex items-end justify-between">
+        <div className="mb-4 flex items-end justify-between gap-3">
           <h2 className="text-2xl font-black tracking-tight sm:text-3xl">{title}</h2>
-          {action && <button onClick={action} className="text-sm font-bold underline">See all</button>}
+          <div className="flex shrink-0 items-center gap-2">
+            {action && <button onClick={action} className="text-sm font-bold underline">See all</button>}
+            <button onClick={() => scrollByPage(-1)} aria-label={`Scroll ${title} left`}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-neutral-300 font-black transition hover:bg-black hover:text-white dark:border-neutral-700 dark:hover:bg-lime dark:hover:text-black sm:flex">‹</button>
+            <button onClick={() => scrollByPage(1)} aria-label={`Scroll ${title} right`}
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-neutral-300 font-black transition hover:bg-black hover:text-white dark:border-neutral-700 dark:hover:bg-lime dark:hover:text-black sm:flex">›</button>
+          </div>
         </div>
-        <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
-          {items.map((p) => <ProductCard key={p.id} p={p} className="w-[160px] shrink-0 sm:w-[200px]" />)}
+        <div
+          ref={(el) => {
+            rowRef.current = el;
+            // Restore position after any remount so sliding never spins back.
+            if (el && Math.abs(el.scrollLeft - (shelfScrollLeft.get(title) ?? 0)) > 1) {
+              el.scrollLeft = shelfScrollLeft.get(title) ?? 0;
+            }
+          }}
+          onScroll={(e) => shelfScrollLeft.set(title, e.currentTarget.scrollLeft)}
+          className="shelf-scroll no-scrollbar -mx-4 flex gap-4 px-4 pb-2"
+        >
+          {items.map((p) => <ProductCard key={p.id} p={p} className="w-[160px] shrink-0 snap-start sm:w-[200px]" />)}
         </div>
       </section>
     );
@@ -807,11 +883,7 @@ export default function Storefront() {
   return (
     <div className="min-h-screen bg-transparent pb-28 text-ink dark:text-neutral-50">
       {/* Announcement bar */}
-      <div className="bg-lime px-3 py-2 text-center text-[12px] font-black tracking-wide text-black sm:text-[13px]">
-        {friday
-          ? "🔥 FRIDAY DISCOUNT PRICES ARE LIVE — TODAY ONLY"
-          : `Open every day · Friday discount prices drop in ${fridayCountdown.days}d ${pad(fridayCountdown.hours)}h ${pad(fridayCountdown.minutes)}m ${pad(fridayCountdown.seconds)}s`}
-      </div>
+      <AnnouncementBar />
 
       {/* Header: Mac traffic lights + logo lockup + search + actions */}
       <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/95">
@@ -907,33 +979,7 @@ export default function Storefront() {
       {/* ================= HOME ================= */}
       {view === "home" && (
         <>
-          {ads.length > 0 && (
-            <section className="mx-auto max-w-7xl px-4 pt-4" aria-label="Promotions">
-              <div className="relative overflow-hidden rounded-3xl">
-                {ads.map((a, i) => (
-                  <div key={a.id} className={i === slide ? "block" : "hidden"}>
-                    {a.link_url ? (
-                      <a href={a.link_url} target="_blank" rel="noreferrer">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={a.image_url} alt={a.title || "Promotion"} width={1200} height={675} className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]" />
-                      </a>
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={a.image_url} alt={a.title || "Promotion"} width={1200} height={675} className="aspect-[16/9] w-full object-cover sm:aspect-[16/6]" />
-                    )}
-                  </div>
-                ))}
-                {ads.length > 1 && (
-                  <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-                    {ads.map((a, i) => (
-                      <button key={a.id} onClick={() => setSlide(i)} aria-label={`Promotion ${i + 1}`}
-                        className={`h-2 rounded-full transition-all ${i === slide ? "w-6 bg-lime" : "w-2 bg-white/60"}`} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
+          <AdsCarousel ads={ads} />
 
           {/* Full-screen hero */}
           <section className="relative mt-4 overflow-hidden bg-black text-white">

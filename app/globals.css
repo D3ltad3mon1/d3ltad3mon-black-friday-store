@@ -64,3 +64,17 @@ body > * {
   .anim-fade-up, .anim-pop, .anim-slide-up, .anim-toast, .skeleton { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+/* Home shelves: smooth native horizontal sliding (2026-12-15 fix).
+   Snap PROXIMITY only — mandatory snap fought the swipe and spun back.
+   Momentum on iOS, no scroll chaining to page, both pan directions. */
+.shelf-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1rem;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+.shelf-scroll img { -webkit-user-drag: none; user-select: none; }
