@@ -24,6 +24,9 @@ import {
 } from "@/lib/store";
 
 const WHATSAPP_NUMBER = "2348078074747";
+// Product entrance animation plays ONCE per product per visit —
+// never re-triggers on scroll, re-render, section/filter switches.
+const animatedProductIds = new Set<string>();
 
 type Section = "apps" | "clothing" | "quick" | "gaming";
 type View = "home" | "shop" | "orders" | "profile" | "login";
@@ -689,8 +692,10 @@ export default function Storefront() {
     const discount = hasFridayDiscount(p)
       ? Math.round((1 - p.price_kobo! / p.normal_price_kobo!) * 100)
       : null;
+    const animateOnce = !animatedProductIds.has(p.id);
+    if (animateOnce) animatedProductIds.add(p.id);
     return (
-      <article className={`card-lift anim-fade-up ${className}`}>
+      <article className={`card-lift ${animateOnce ? "anim-fade-up" : ""} ${className}`}>
         <div className="relative overflow-hidden rounded-2xl bg-neutral-100 dark:bg-neutral-900">
           <button onClick={() => openDetail(p)} className="block w-full text-left" aria-label={`View ${p.name}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}

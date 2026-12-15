@@ -51,8 +51,8 @@ body > * {
 @keyframes toastIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes spinRing { to { transform: rotate(360deg); } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.anim-fade-up { animation: fadeUp .45s ease both; }
-.anim-pop { animation: popIn .25s ease both; }
+.anim-fade-up { animation: fadeUp .45s ease 1 both; animation-iteration-count: 1; }
+.anim-pop { animation: popIn .25s ease 1 both; animation-iteration-count: 1; }
 .anim-slide-up { animation: slideUp .32s cubic-bezier(.32,.72,.24,1) both; }
 .anim-toast { animation: toastIn .25s ease both; }
 .skeleton { background: linear-gradient(100deg, rgba(128,128,128,.14) 40%, rgba(128,128,128,.28) 50%, rgba(128,128,128,.14) 60%); background-size: 200% 100%; animation: shimmer 1.3s infinite; }
