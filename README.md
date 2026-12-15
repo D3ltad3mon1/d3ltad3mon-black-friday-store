@@ -9,7 +9,7 @@ invite-to-unlock treasure hunt. The admin is a separate dashboard at `/admin`.
 - Next.js 14 (App Router) + React 18 + Tailwind CSS
 - Supabase (Postgres) for products, orders, gift claims, hunt starts, reviews,
   service requests and settings. Tables use the `bfs_` prefix and live in the
-  Contact Keeper Supabase project (`hxuhlnfowqseghfotjti`).
+  Craig's own Supabase project (`sukopxngirqwognburin`).
 - Deployed on Vercel (Hobby). No paid services.
 
 ## Run locally
@@ -30,8 +30,7 @@ real keys.
 
 ## Supabase tables
 
-Created in the `hxuhlnfowqseghfotjti` project (see `supabase/schema.sql` in the
-repo history / workspace). All tables are prefixed `bfs_`:
+Created in Craig's own `sukopxngirqwognburin` project. All tables are prefixed `bfs_`:
 
 - `bfs_products` — id, name, category, price_kobo (NULL = not set), normal_price_kobo,
   image_url, description, hidden, sort_order

@@ -241,17 +241,17 @@ export default function Storefront() {
   }, [ads.length]);
 
   // ---- auth ----
-  const syncProfile = useCallback(async (email: string) => {
+  const syncProfile = useCallback(async (email: string, justSignedIn = false) => {
     try {
       const { data } = await supabase.from("bfs_profiles").select("*").eq("email", email).maybeSingle();
       if (data) {
         setProfileName(data.name || "");
         setProfileDp(data.dp_url || "");
         if (Array.isArray(data.wishlist) && data.wishlist.length) setWishlist(data.wishlist);
-        if (!data.welcomed) void sendWelcome(email, data.name || "");
+        if (justSignedIn && !data.welcomed) void sendWelcome(email, data.name || "");
       } else {
         await supabase.from("bfs_profiles").insert({ email });
-        void sendWelcome(email, "");
+        if (justSignedIn) void sendWelcome(email, "");
       }
     } catch { /* profile table optional — store still works */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,17 +259,18 @@ export default function Storefront() {
 
   async function sendWelcome(email: string, name: string) {
     try {
-      const attempted = localStorage.getItem(`deltastore_welcome_${email}`);
-      if (attempted) return;
-      localStorage.setItem(`deltastore_welcome_${email}`, "1");
+      if (localStorage.getItem(`deltastore_welcome_${email}`)) return;
+      const { data: sess } = await supabase.auth.getSession();
+      const accessToken = sess.session?.access_token;
+      if (!accessToken) return; // not signed in yet — never send before login
       const r = await fetch("/api/welcome", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ email, name }),
       });
       const j = await r.json().catch(() => ({}));
-      if (j.sent) {
-        await supabase.from("bfs_profiles").update({ welcomed: true }).eq("email", email);
+      if (j.sent || j.alreadyWelcomed) {
+        try { localStorage.setItem(`deltastore_welcome_${email}`, "1"); } catch { /* ignore */ }
       }
     } catch { /* welcome mail is best-effort */ }
   }
@@ -281,12 +282,14 @@ export default function Storefront() {
       setAuthReady(true);
       if (email) void syncProfile(email);
     }).catch(() => setAuthReady(true));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const email = session?.user?.email ?? null;
       setUserEmail(email);
       setAuthReady(true);
       if (email) {
-        void syncProfile(email);
+        // Welcome mail only after a fresh successful login (OTP verify or
+        // magic-link session), never on email submit / page load alone.
+        void syncProfile(email, event === "SIGNED_IN");
         setView((v) => (v === "login" ? "shop" : v));
       }
     });

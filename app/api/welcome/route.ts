@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
+import { supabaseServer } from "@/lib/supabase-server";
 
 export const dynamic = "force-dynamic";
 
-// POST /api/welcome { email, name } — sends Craig's approved short welcome
+// POST /api/welcome { email, name } with Authorization: Bearer <session token>
+// — sends Craig's approved short welcome ONLY after successful login
+// (OTP verify / magic-link session), once per user: the server verifies the
+// session email matches and bfs_profiles.welcomed is not already true.
 // mail (logo at top, no Friday offers).
 // Provider order: Brevo first when BREVO_API_KEY + WELCOME_FROM_EMAIL are set
 // (Brevo verifies a single sender email, so no owned domain is needed);
@@ -16,6 +20,16 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Valid email required." }, { status: 400 });
   }
+  // Welcome mail goes out only AFTER login: a valid Supabase session for
+  // this exact email is required — never on email submit alone.
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return NextResponse.json({ sent: false, error: "Sign in first." }, { status: 401 });
+  const { data: authData, error: authErr } = await supabaseServer.auth.getUser(token);
+  if (authErr || !authData?.user?.email || authData.user.email.toLowerCase() !== email.toLowerCase()) {
+    return NextResponse.json({ sent: false, error: "Session does not match email." }, { status: 401 });
+  }
+  const { data: prof } = await supabaseServer.from("bfs_profiles").select("welcomed").eq("email", email.toLowerCase()).maybeSingle();
+  if (prof?.welcomed) return NextResponse.json({ sent: false, alreadyWelcomed: true });
   const brevoKey = process.env.BREVO_API_KEY;
   const brevoFromEmail = (process.env.WELCOME_FROM_EMAIL || "").trim();
   const resendKey = process.env.RESEND_API_KEY;
@@ -79,6 +93,7 @@ export async function POST(req: Request) {
         { status: 502 }
       );
     }
+    await supabaseServer.from("bfs_profiles").upsert({ email: email.toLowerCase(), welcomed: true }, { onConflict: "email" });
     return NextResponse.json({ sent: true, configured: true, provider: useBrevo ? "brevo" : "resend" });
   } catch {
     return NextResponse.json({ sent: false, configured: true, provider: useBrevo ? "brevo" : "resend", error: "Mail service unreachable." }, { status: 502 });

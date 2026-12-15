@@ -2,7 +2,7 @@
 // - API routes (/api/*) and /admin are NEVER cached: live data only.
 // - Same-origin static assets are cached first (fast, offline-friendly).
 // - Page navigations are network-first with a cache fallback when offline.
-const CACHE = "deltastore-v1";
+const CACHE = "deltastore-v2-20261215"; // bumped: new Supabase project bundle
 const STATIC_ASSETS = [
   "/",
   "/manifest.webmanifest",
