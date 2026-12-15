@@ -99,13 +99,16 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={montserrat.variable}>
+    <html lang="en" suppressHydrationWarning className={`${montserrat.variable} dark`}>
       <head>
-        {/* Dark mode without flash: saved choice, else phone system setting. */}
+        {/* Dark mode is the DEFAULT for every visitor (Craig, 2026-12-15):
+            first visit is dark regardless of phone setting; only a saved
+            'light' choice from the toggle switches it off, and that choice
+            is remembered. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('deltastore_theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}",
+              "try{var t=localStorage.getItem('deltastore_theme');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}",
           }}
         />
         <script

@@ -796,7 +796,7 @@ export default function Storefront() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-28 text-ink dark:bg-neutral-950 dark:text-neutral-50">
+    <div className="min-h-screen bg-transparent pb-28 text-ink dark:text-neutral-50">
       {/* Announcement bar */}
       <div className="bg-lime px-3 py-2 text-center text-[12px] font-black tracking-wide text-black sm:text-[13px]">
         {friday

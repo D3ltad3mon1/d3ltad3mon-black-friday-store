@@ -6,7 +6,7 @@ export default function LoginRedirect() {
     window.location.replace("/?login=1");
   }, []);
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white text-black dark:bg-neutral-950 dark:text-white">
+    <main className="flex min-h-screen items-center justify-center bg-transparent text-black dark:text-white">
       <p className="text-sm font-bold">Taking you to D3LTASTORE sign-in…</p>
     </main>
   );
