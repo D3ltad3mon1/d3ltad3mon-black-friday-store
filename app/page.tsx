@@ -1697,9 +1697,14 @@ export default function Storefront() {
 
       {/* Branded loading */}
       {loadingItem && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-white/80 backdrop-blur-sm dark:bg-black/80" aria-label="Loading">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/loading.gif" alt="Loading…" width={220} height={220} className="w-[200px]" />
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-transparent" aria-label="Loading" role="status">
+          <div className="relative flex h-28 w-28 items-center justify-center">
+            <span className="absolute inset-0 rounded-full border-4 border-black/10 border-t-lime dark:border-white/15 dark:border-t-lime" style={{ animation: "spinRing .8s linear infinite" }} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/d3lta-mark.png" alt="" width={56} height={56} className="w-14 dark:hidden" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/d3lta-logo-white.png" alt="" width={56} height={56} className="hidden w-14 dark:block" />
+          </div>
         </div>
       )}
     </div>
