@@ -387,6 +387,11 @@ export default function Storefront() {
     return list;
   }, [section, edition, categoryFilter, search, sort, sectionProducts, priceOf]);
 
+  // Clothing/Gaming show Coming Soon until Craig uploads items there.
+  const sectionComingSoon =
+    (section === "clothing" || section === "gaming") &&
+    sectionProducts(section).length === 0;
+
   const trending = useMemo(
     () => [...products].filter((p) => hasFridayDiscount(p)).slice(0, 10),
     [products]
@@ -981,7 +986,7 @@ export default function Storefront() {
                       <span className="block text-lg font-black leading-tight sm:text-xl">{s.label}</span>
                       <span className="block text-xs text-neutral-300">{s.tagline}</span>
                       <span className="mt-2 inline-block rounded-full bg-white px-4 py-1.5 text-xs font-black text-black transition group-hover:bg-lime">
-                        Shop {items.length ? `· ${items.length}` : ""}
+                        {(s.id === "clothing" || s.id === "gaming") && items.length === 0 && !loadingProducts ? "Coming Soon" : `Shop${items.length ? ` · ${items.length}` : ""}`}
                       </span>
                     </span>
                   </button>
@@ -1106,13 +1111,14 @@ export default function Storefront() {
             {friday ? " · Friday discount prices live 🔥" : " · normal prices today, discounts Friday"}
           </p>
 
-          {section === "clothing" && editions.length > 1 && (
+          {!sectionComingSoon && section === "clothing" && editions.length > 1 && (
             <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto" aria-label="Editions">
               {editions.map((e) => (
                 <button key={e} onClick={() => setEdition(e)} className={chipCls(edition === e)}>{e}</button>
               ))}
             </div>
           )}
+          {!sectionComingSoon && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto" aria-label="Categories">
               {shopCategories.map((c) => (
@@ -1131,12 +1137,33 @@ export default function Storefront() {
               </select>
             </label>
           </div>
+          )}
 
           {loadingProducts ? (
             <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                 <div key={i}><div className="skeleton aspect-[4/5] rounded-2xl" /><div className="skeleton mt-2 h-4 rounded" /></div>
               ))}
+            </div>
+          ) : sectionComingSoon ? (
+            <div className="anim-fade-up mx-auto mt-10 max-w-2xl overflow-hidden rounded-[2rem] bg-neutral-950 px-6 py-16 text-center text-white sm:py-20">
+              <p className="text-6xl">{section === "clothing" ? "👕" : "🎮"}</p>
+              <p className="mt-5 text-xs font-black uppercase tracking-[0.35em] text-lime">
+                {SECTIONS.find((s) => s.id === section)?.label}
+              </p>
+              <h2 className="mt-3 text-5xl font-black uppercase leading-none tracking-tight sm:text-6xl">
+                Coming<br />Soon
+              </h2>
+              <p className="mx-auto mt-4 max-w-sm text-sm font-light text-neutral-300">
+                {section === "clothing"
+                  ? "Craig's own designs and editions are on the way — front, back and every size. Watch this space."
+                  : "Gaming PCs and gear are on the way. Watch this space — the hub opens soon."}
+              </p>
+              <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello Deltastore! Notify me when the " + (SECTIONS.find((s) => s.id === section)?.label ?? "store") + " opens.")}`}
+                target="_blank" rel="noreferrer"
+                className="mt-7 inline-block rounded-full bg-white px-7 py-3 text-sm font-black text-black transition hover:bg-lime">
+                Notify me on WhatsApp
+              </a>
             </div>
           ) : visible.length === 0 ? (
             <div className="anim-fade-up mx-auto max-w-md py-20 text-center">

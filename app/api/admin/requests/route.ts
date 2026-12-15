@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabaseServer as supabase } from "@/lib/supabase-server";
 import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";

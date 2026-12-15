@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { supabaseServer as supabase } from "@/lib/supabase-server";
 import { effectivePriceKobo, isFridayLagos, isStoreOpen } from "@/lib/store";
 import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 

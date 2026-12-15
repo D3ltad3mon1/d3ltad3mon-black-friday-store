@@ -4,8 +4,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 // Client-side Supabase client (anon/publishable key — safe for the browser).
-// Server routes use the same client; business rules are enforced in the API
-// routes before any write reaches Supabase.
+// API routes use lib/supabase-server.ts instead (service_role when set).
 // NOTE: the fetch is forced to `no-store` so Next.js never serves a cached
 // Supabase response (e.g. a stale store open/closed flag) from its Data Cache.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 // POST /api/welcome { email, name } — sends Craig's approved short welcome
-// mail (logo at top, no Friday offers) via Resend when RESEND_API_KEY is
-// configured in Vercel env vars. Without a key it reports configured:false
-// honestly — it never fakes a send. $0: Resend free tier covers this.
+// mail (logo at top, no Friday offers).
+// Provider order: Brevo first when BREVO_API_KEY + WELCOME_FROM_EMAIL are set
+// (Brevo verifies a single sender email, so no owned domain is needed);
+// otherwise Resend when RESEND_API_KEY is set. With neither configured it
+// reports configured:false honestly — it never fakes a send. $0: both free
+// tiers cover this.
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const email = String(body?.email ?? "").trim().slice(0, 160);
@@ -13,13 +16,17 @@ export async function POST(req: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Valid email required." }, { status: 400 });
   }
-  const key = process.env.RESEND_API_KEY;
-  if (!key) {
+  const brevoKey = process.env.BREVO_API_KEY;
+  const brevoFromEmail = (process.env.WELCOME_FROM_EMAIL || "").trim();
+  const resendKey = process.env.RESEND_API_KEY;
+  const useBrevo = Boolean(brevoKey && brevoFromEmail);
+  if (!useBrevo && !resendKey) {
     return NextResponse.json({ sent: false, configured: false });
   }
+  const subject = "Welcome to D3LTASTORE 🎉";
   const from = process.env.WELCOME_FROM || "Craig — D3LTASTORE <onboarding@resend.dev>";
   const site = "https://d3ltastore.vercel.app";
-  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:Arial,Helvetica,sans-serif;color:#111">
+  const html = `<!doctype html><html><body style="margin:0;background:#f6f6f6;font-family:Montserrat,Arial,Helvetica,sans-serif;color:#111">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;padding:32px 28px">
     <div style="text-align:center;padding-bottom:20px;border-bottom:3px solid #C8F542">
       <img src="${site}/d3lta-logo.png" alt="D3LTASTORE logo" width="120" style="display:block;margin:0 auto 8px" />
@@ -35,26 +42,45 @@ export async function POST(req: Request) {
   </div></body></html>`;
   const text = `Welcome to D3LTASTORE!\n\nHi${name ? ` ${name}` : " there"},\n\nI'm Craig — welcome to D3LTASTORE, and thank you for joining us. Your account is ready, and you can now shop our services and tools, track your orders, and check out easily on WhatsApp.\n\nNeed help with anything? Just reply to this mail or message us on WhatsApp.\n\nHappy shopping!\n\n— Craig\nD3LTASTORE\nd3ltastore.vercel.app\n\nYou're receiving this mail because you created an account on D3LTASTORE with this Gmail address. If that wasn't you, you can ignore this mail.`;
   try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from,
-        to: [email],
-        subject: "Welcome to D3LTASTORE 🎉",
-        html,
-        text,
-      }),
-    });
+    const r = useBrevo
+      ? await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: {
+            "api-key": brevoKey as string,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            sender: { name: "Craig — D3LTASTORE", email: brevoFromEmail },
+            to: [{ email, ...(name ? { name } : {}) }],
+            subject,
+            htmlContent: html,
+            textContent: text,
+          }),
+        })
+      : await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from,
+            to: [email],
+            subject,
+            html,
+            text,
+          }),
+        });
     if (!r.ok) {
       const detail = await r.text().catch(() => "");
       return NextResponse.json(
-        { sent: false, configured: true, error: `Mail service rejected the send (${r.status}). ${detail.slice(0, 200)}` },
+        { sent: false, configured: true, provider: useBrevo ? "brevo" : "resend", error: `Mail service rejected the send (${r.status}). ${detail.slice(0, 200)}` },
         { status: 502 }
       );
     }
-    return NextResponse.json({ sent: true, configured: true });
+    return NextResponse.json({ sent: true, configured: true, provider: useBrevo ? "brevo" : "resend" });
   } catch {
-    return NextResponse.json({ sent: false, configured: true, error: "Mail service unreachable." }, { status: 502 });
+    return NextResponse.json({ sent: false, configured: true, provider: useBrevo ? "brevo" : "resend", error: "Mail service unreachable." }, { status: 502 });
   }
 }

@@ -2,6 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaRegister from "./PwaRegister";
 import { Analytics } from "@vercel/analytics/next";
+import { Montserrat } from "next/font/google";
+
+// Montserrat family across the whole store (Craig, 2026-12-15): light 300
+// for STORE in the logo, black 900 for D3LTA/headings, full range between.
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  variable: "--font-montserrat",
+  display: "swap",
+});
 
 // Canonical domain (verified live 2026-12-09): https://d3ltastore.vercel.app/
 // loads the store. The old https://d3ltad3mon-black-friday-store.vercel.app/
@@ -89,7 +99,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={montserrat.variable}>
       <head>
         {/* Dark mode without flash: saved choice, else phone system setting. */}
         <script
@@ -103,7 +113,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="bg-white text-ink antialiased dark:bg-neutral-950 dark:text-neutral-50">
+      <body className="font-sans bg-white text-ink antialiased dark:bg-neutral-950 dark:text-neutral-50">
         <PwaRegister />
         {children}
         <Analytics />
