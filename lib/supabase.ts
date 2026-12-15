@@ -26,6 +26,12 @@ export type Product = {
   // Lagos Life price Craig sets per product (plain text, e.g. "5000").
   // Null/empty means no Lagos Life price — nothing shows for that product.
   lagos_life_price: string | null;
+  // 2026-12-15 redesign: store section + clothing/gaming extras.
+  section?: string | null; // "apps" | "clothing" | "gaming"
+  edition?: string | null;
+  sizes?: string[] | null;
+  images?: string[] | null;
+  stock?: number | null;
   hidden: boolean;
   sort_order: number;
   created_at?: string;
@@ -47,6 +53,16 @@ export type OrderItem = {
   price_kobo: number;
   qty: number;
   image_url: string;
+  size?: string | null;
+  lagos_life_price?: string | null;
+};
+
+export type Profile = {
+  email: string;
+  name: string;
+  dp_url: string;
+  wishlist: string[];
+  welcomed: boolean;
 };
 
 export type Order = {
@@ -55,6 +71,7 @@ export type Order = {
   total_kobo: number;
   customer_name: string;
   customer_phone: string;
+  customer_email?: string;
   status: string;
   gift_claim_id: string | null;
   created_at: string;

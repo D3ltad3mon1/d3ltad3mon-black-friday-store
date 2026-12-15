@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { FRIDAY_DATES, isStoreOpen, nextOpening } from "@/lib/store";
+import { isFridayLagos, isStoreOpen, nextFridayLagos } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/status — whether the store is open right now, and the next opening.
+// GET /api/status — open every day; Fridays are discount-price days.
 export async function GET() {
   const { data } = await supabase
     .from("bfs_settings")
@@ -12,12 +12,13 @@ export async function GET() {
     .eq("key", "force")
     .maybeSingle();
   const force = (data?.value as { mode?: string } | null)?.mode ?? null;
-  const open = isStoreOpen(new Date(), force);
-  const next = nextOpening(new Date());
+  const now = new Date();
   return NextResponse.json({
-    open,
+    open: isStoreOpen(now, force),
     force,
-    fridays: FRIDAY_DATES,
-    nextOpening: next ? next.toISOString() : null,
+    isFriday: isFridayLagos(now),
+    nextFriday: nextFridayLagos(now).toISOString(),
+    nextOpening: null,
+    fridays: [],
   });
 }

@@ -11,8 +11,9 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const orderId = (url.searchParams.get("order_id") ?? "").trim().slice(0, 80);
   const phoneRaw = (url.searchParams.get("phone") ?? "").trim().slice(0, 40);
+  const email = (url.searchParams.get("email") ?? "").trim().toLowerCase().slice(0, 160);
 
-  if (!orderId && !phoneRaw) {
+  if (!orderId && !phoneRaw && !email) {
     return NextResponse.json(
       { error: "Enter your order ID or your WhatsApp number to find your order." },
       { status: 400 }
@@ -21,6 +22,17 @@ export async function GET(req: Request) {
 
   // Only the fields a customer needs — no internal columns.
   const select = "id,items,total_kobo,customer_name,status,created_at";
+
+  if (email) {
+    const { data, error } = await supabase
+      .from("bfs_orders")
+      .select(select)
+      .eq("customer_email", email)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ orders: data ?? [] });
+  }
 
   if (orderId) {
     const { data, error } = await supabase

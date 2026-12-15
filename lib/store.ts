@@ -58,12 +58,57 @@ export function nextOpening(from: Date = new Date()): Date | null {
 }
 
 // True when the store should accept orders right now.
-// `force` is the owner override from settings: "open" | "closed" | null.
+// 2026-12-15 redesign: the store is OPEN EVERY DAY. Fridays are discount
+// days (Friday prices apply), not the only opening day. The owner can
+// still force-close from Admin in an emergency.
 export function isStoreOpen(now: Date = new Date(), force: string | null = null): boolean {
-  if (force === "open") return true;
+  void now;
   if (force === "closed") return false;
-  const { dateKey } = lagosParts(now);
-  return isFridayDate(dateKey);
+  return true;
+}
+
+// Is it Friday right now in Africa/Lagos? (Discount-price day.)
+export function isFridayLagos(now: Date = new Date()): boolean {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: TIMEZONE,
+    weekday: "short",
+  }).format(now);
+  return weekday === "Fri";
+}
+
+// Next Friday 00:00 Lagos (for the discount countdown). If today is
+// Friday, returns next week's Friday.
+export function nextFridayLagos(from: Date = new Date()): Date {
+  const { year, month, day } = lagosParts(from);
+  // Lagos midnight today as a UTC instant (Lagos = UTC+1, no DST).
+  const todayMidnightUtc = Date.UTC(year, month - 1, day, 0, 0, 0) - 60 * 60 * 1000;
+  const dow = new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 5 = Friday
+  let add = (5 - dow + 7) % 7;
+  if (add === 0) add = 7;
+  return new Date(todayMidnightUtc + add * 24 * 60 * 60 * 1000);
+}
+
+// Effective price today: normal price every day, Friday/discount price
+// on Fridays. Mapping of existing fields: price_kobo = Friday price,
+// normal_price_kobo = normal price. If no normal price is set, the
+// Friday price is also the everyday price.
+export function effectivePriceKobo(
+  p: { price_kobo: number | null; normal_price_kobo: number | null },
+  friday: boolean
+): number | null {
+  if (friday) return p.price_kobo ?? p.normal_price_kobo;
+  return p.normal_price_kobo ?? p.price_kobo;
+}
+
+export function hasFridayDiscount(p: {
+  price_kobo: number | null;
+  normal_price_kobo: number | null;
+}): boolean {
+  return (
+    p.price_kobo !== null &&
+    p.normal_price_kobo !== null &&
+    p.normal_price_kobo > p.price_kobo
+  );
 }
 
 export function countdownParts(target: Date, now: Date = new Date()): {
@@ -90,14 +135,14 @@ export function countdownParts(target: Date, now: Date = new Date()): {
 export function whatsappOrderLink(
   order: {
     id: string;
-    items: { name: string; qty: number; price_kobo: number; lagos_life_price?: string | null }[];
+    items: { name: string; qty: number; price_kobo: number; size?: string | null; lagos_life_price?: string | null }[];
     total_kobo: number;
     customer_name: string;
   },
   payMethod?: "whatsapp" | "lagos_life"
 ): string {
   const lines = [
-    `Hello Deltastore! I just placed an order on the Black Friday Store.`,
+    `Hello Deltastore! I just placed an order on D3LTASTORE.`,
     ...(payMethod === "lagos_life"
       ? [`I will pay with Lagos Life money. Please confirm my payment.`]
       : []),
@@ -105,7 +150,7 @@ export function whatsappOrderLink(
     `Name: ${order.customer_name || "-"}`,
     ``,
     ...order.items.map((it) => {
-      const base = `- ${it.name} x${it.qty} — ${formatNaira(it.price_kobo * it.qty)}`;
+      const base = `- ${it.name}${it.size ? ` (Size ${it.size})` : ""} x${it.qty} — ${formatNaira(it.price_kobo * it.qty)}`;
       // When paying with Lagos Life, show the per-product Lagos Life price too.
       return payMethod === "lagos_life" && it.lagos_life_price
         ? `${base} (Lagos Life: ${it.lagos_life_price})`

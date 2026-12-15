@@ -19,3 +19,23 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* 2026-12-15 redesign: micro-interactions */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes toastIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.anim-fade-up { animation: fadeUp .45s ease both; }
+.anim-pop { animation: popIn .25s ease both; }
+.anim-slide-up { animation: slideUp .32s cubic-bezier(.32,.72,.24,1) both; }
+.anim-toast { animation: toastIn .25s ease both; }
+.skeleton { background: linear-gradient(100deg, rgba(128,128,128,.14) 40%, rgba(128,128,128,.28) 50%, rgba(128,128,128,.14) 60%); background-size: 200% 100%; animation: shimmer 1.3s infinite; }
+.card-lift { transition: transform .25s ease; }
+.card-lift:hover { transform: translateY(-4px); }
+.card-lift img.zoomable { transition: transform .5s ease; }
+.card-lift:hover img.zoomable { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade-up, .anim-pop, .anim-slide-up, .anim-toast, .skeleton { animation: none; }
+  html { scroll-behavior: auto; }
+}

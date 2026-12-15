@@ -9,11 +9,11 @@ import { Analytics } from "@vercel/analytics/next";
 const SITE_URL = "https://d3ltastore.vercel.app";
 const SITE_NAME = "Deltastore";
 const SITE_DESCRIPTION =
-  "Deltastore — services and tools at Black Friday prices. Open only on Fridays in December 2026 — Dec 4, 11, 18, 25. Pay on WhatsApp.";
+  "D3LTASTORE — Apps & tools, Craig's clothing designs and Gaming Hub. Open every day, discount prices every Friday. Pay on WhatsApp.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Deltastore — Black Friday Store",
+  title: "D3LTASTORE — Apps, Clothing & Gaming Hub",
   description: SITE_DESCRIPTION,
   alternates: {
     canonical: "/",
@@ -22,20 +22,20 @@ export const metadata: Metadata = {
     type: "website",
     url: SITE_URL,
     siteName: SITE_NAME,
-    title: "Deltastore — Black Friday Store",
+    title: "D3LTASTORE — Apps, Clothing & Gaming Hub",
     description: SITE_DESCRIPTION,
     images: [
       {
         url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "Deltastore — Black Friday Store",
+        alt: "D3LTASTORE — Apps, Clothing and Gaming Hub",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Deltastore — Black Friday Store",
+    title: "D3LTASTORE — Apps, Clothing & Gaming Hub",
     description: SITE_DESCRIPTION,
     images: ["/og-image.jpg"],
   },
@@ -74,7 +74,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "OnlineStore",
   name: SITE_NAME,
-  alternateName: "Deltastore Black Friday Store",
+  alternateName: "Deltastore",
   url: SITE_URL,
   description: SITE_DESCRIPTION,
   image: `${SITE_URL}/og-image.jpg`,
@@ -89,14 +89,21 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Dark mode without flash: saved choice, else phone system setting. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('deltastore_theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}",
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body className="bg-white text-ink antialiased">
+      <body className="bg-white text-ink antialiased dark:bg-neutral-950 dark:text-neutral-50">
         <PwaRegister />
         {children}
         <Analytics />

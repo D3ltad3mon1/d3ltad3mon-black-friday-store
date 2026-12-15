@@ -125,6 +125,10 @@ export default function AdminPage() {
   const [descDrafts, setDescDrafts] = useState<Record<string, string>>({});
   // Lagos Life price per product (plain text Craig types; empty = hidden on the store).
   const [lagosDrafts, setLagosDrafts] = useState<Record<string, string>>({});
+  const [sectionDrafts, setSectionDrafts] = useState<Record<string, string>>({});
+  const [editionDrafts, setEditionDrafts] = useState<Record<string, string>>({});
+  const [sizesDrafts, setSizesDrafts] = useState<Record<string, string>>({});
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("Design");
   const [newPrice, setNewPrice] = useState("");
@@ -134,6 +138,12 @@ export default function AdminPage() {
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [newDesc, setNewDesc] = useState("");
   const [newLagos, setNewLagos] = useState("");
+  const [newSection, setNewSection] = useState("apps");
+  const [newEdition, setNewEdition] = useState("");
+  const [newSizes, setNewSizes] = useState("");
+  const [newStock, setNewStock] = useState("");
+  const [newNormalPrice, setNewNormalPrice] = useState("");
+  const [newExtraImages, setNewExtraImages] = useState<string[]>([]);
   const [newAdTitle, setNewAdTitle] = useState("");
   const [newAdImage, setNewAdImage] = useState("");
   const [newAdUpload, setNewAdUpload] = useState("");
@@ -157,18 +167,30 @@ export default function AdminPage() {
         const nm: Record<string, string> = {};
         const dd: Record<string, string> = {};
         const lg: Record<string, string> = {};
+        const sec: Record<string, string> = {};
+        const ed: Record<string, string> = {};
+        const sz: Record<string, string> = {};
+        const stk: Record<string, string> = {};
         for (const p of pr.products as Product[]) {
           pd[p.id] = p.price_kobo === null ? "" : String(Math.round(p.price_kobo / 100));
           nd[p.id] = p.normal_price_kobo === null ? "" : String(Math.round(p.normal_price_kobo / 100));
           nm[p.id] = p.name;
           dd[p.id] = p.description ?? "";
           lg[p.id] = p.lagos_life_price ?? "";
+          sec[p.id] = p.section ?? "apps";
+          ed[p.id] = p.edition ?? "";
+          sz[p.id] = Array.isArray(p.sizes) ? p.sizes.join(", ") : "";
+          stk[p.id] = p.stock === null || p.stock === undefined ? "" : String(p.stock);
         }
         setPriceDrafts(pd);
         setNormalDrafts(nd);
         setNameDrafts(nm);
         setDescDrafts(dd);
         setLagosDrafts(lg);
+        setSectionDrafts(sec);
+        setEditionDrafts(ed);
+        setSizesDrafts(sz);
+        setStockDrafts(stk);
       }
       if (ad.ads) setAds(ad.ads);
       if (or.orders) setOrders(or.orders);
@@ -197,7 +219,13 @@ export default function AdminPage() {
     const r = await adminFetch("/api/admin/products", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: p.id, name, price_kobo, normal_price_kobo, description, lagos_life_price }),
+      body: JSON.stringify({
+        id: p.id, name, price_kobo, normal_price_kobo, description, lagos_life_price,
+        section: sectionDrafts[p.id] ?? p.section ?? "apps",
+        edition: (editionDrafts[p.id] ?? "").trim() || null,
+        sizes: (sizesDrafts[p.id] ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+        stock: (stockDrafts[p.id] ?? "").trim() === "" ? null : Math.max(0, Math.floor(Number(stockDrafts[p.id]))),
+      }),
     });
     const j = await r.json();
     if (!r.ok) {
@@ -239,6 +267,12 @@ export default function AdminPage() {
         image_url: newUpload || newImage.trim(),
         description: newDesc.trim(),
         lagos_life_price: newLagos.trim(),
+        normal_price_kobo: nairaToKobo(newNormalPrice),
+        section: newSection,
+        edition: newEdition.trim() || null,
+        sizes: newSizes.split(",").map((x) => x.trim()).filter(Boolean),
+        images: newExtraImages,
+        stock: newStock.trim() === "" ? null : Math.max(0, Math.floor(Number(newStock))),
       }),
     });
     const j = await r.json();
@@ -253,6 +287,11 @@ export default function AdminPage() {
     setNewUpload("");
     setNewDesc("");
     setNewLagos("");
+    setNewEdition("");
+    setNewSizes("");
+    setNewStock("");
+    setNewNormalPrice("");
+    setNewExtraImages([]);
     loadAll();
   }
 
@@ -307,6 +346,38 @@ export default function AdminPage() {
       setMsg(e instanceof Error ? e.message : "Could not use that image.");
     } finally {
       setUploadingId(null);
+    }
+  }
+
+  async function onExtraImageFiles(files: FileList | null) {
+    if (!files) return;
+    const urls: string[] = [];
+    for (const file of Array.from(files).slice(0, 7)) {
+      if (!file.type.startsWith("image/")) continue;
+      try { urls.push(await fileToImageDataUrl(file)); } catch { /* skip */ }
+    }
+    if (urls.length) {
+      setNewExtraImages((prev) => [...prev, ...urls].slice(0, 7));
+      setMsg(`${urls.length} extra view(s) ready — for clothing, first extra = BACK view.`);
+    }
+  }
+
+  async function onAddProductView(p: Product, file: File | undefined) {
+    if (!file) return;
+    try {
+      const dataUrl = await fileToImageDataUrl(file);
+      const images = [...(Array.isArray(p.images) ? p.images : []), dataUrl].slice(0, 7);
+      const r = await adminFetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: p.id, images }),
+      });
+      const j = await r.json();
+      if (!r.ok) { setMsg(j.error || "Could not add the view."); return; }
+      setMsg(`View added to ${p.name} (${images.length + 1} images total).`);
+      loadAll();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not use that image.");
     }
   }
 
@@ -400,7 +471,7 @@ export default function AdminPage() {
       body: JSON.stringify({ key: "force", value: { mode } }),
     });
     setForce(mode);
-    setMsg(mode === "open" ? "Store forced OPEN." : mode === "closed" ? "Store forced CLOSED." : "Force cleared — the store now follows the Friday calendar.");
+    setMsg(mode === "open" ? "Store forced OPEN." : mode === "closed" ? "Store forced CLOSED." : "Force cleared — store open every day as normal.");
   }
 
   // "Pay with Lagos Life money" — just an on/off switch now.
@@ -577,7 +648,7 @@ export default function AdminPage() {
                 <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm">
                   <h2 className="text-base font-black">Sale control</h2>
                   <p className="mt-1 text-sm text-neutral-600">
-                    The store opens only on Fridays in December (Dec 4, 11, 18, 25). Use force to override.
+                    The store is open every day; Fridays are discount-price days. Force-closed is only for emergencies.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
@@ -596,7 +667,7 @@ export default function AdminPage() {
                       onClick={() => setForceMode(null)}
                       className={`rounded-full px-4 py-2 text-sm font-bold ${force === null ? "bg-lime text-black" : "bg-neutral-200"}`}
                     >
-                      Follow Friday calendar
+                      Open every day (normal)
                     </button>
                   </div>
                 </div>
@@ -607,7 +678,7 @@ export default function AdminPage() {
               <div>
                 <h1 className="text-2xl font-black">Products</h1>
                 <p className="mt-1 text-sm text-neutral-600">
-                  Tap a product&apos;s name to rename it, and set prices in Naira. A product with no price shows “Price drops Friday” and cannot be ordered. Add a Lagos Life price to show it right under the price on the store — leave it empty and nothing shows for that product.
+                  Store is open every day: NORMAL price shows daily, FRIDAY price applies on Fridays. Clothing: front image + extra views (first extra = back), edition sub-category (leave empty for normal designs), sizes like S, M, L, XL. Gaming Hub items go in the Gaming section.
                 </p>
                 <div className="mt-4 hidden overflow-x-auto rounded-2xl bg-white shadow-sm md:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
@@ -615,7 +686,7 @@ export default function AdminPage() {
                       <tr className="border-b border-neutral-200 text-xs uppercase tracking-wider text-neutral-500">
                         <th className="px-4 py-3">Product</th>
                         <th className="px-4 py-3">Category</th>
-                        <th className="px-4 py-3">Price (₦)</th>
+                        <th className="px-4 py-3">Friday price (₦)</th>
                         <th className="px-4 py-3">Normal price (₦)</th>
                         <th className="px-4 py-3">Lagos Life price</th>
                         <th className="px-4 py-3">Status</th>
@@ -646,7 +717,22 @@ export default function AdminPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-4 py-3">{p.category}</td>
+                          <td className="px-4 py-3">
+                            <p>{p.category}</p>
+                            <select value={sectionDrafts[p.id] ?? p.section ?? "apps"}
+                              onChange={(e) => setSectionDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                              className="mt-1 rounded-lg border border-neutral-300 px-2 py-1 text-xs">
+                              <option value="apps">Apps/Tools</option>
+                              <option value="clothing">Clothing</option>
+                              <option value="gaming">Gaming</option>
+                            </select>
+                            <input value={editionDrafts[p.id] ?? ""} onChange={(e) => setEditionDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                              placeholder="Edition (optional)" className="mt-1 w-32 rounded-lg border border-neutral-300 px-2 py-1 text-xs" />
+                            <input value={sizesDrafts[p.id] ?? ""} onChange={(e) => setSizesDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                              placeholder="Sizes S, M, L" className="mt-1 w-32 rounded-lg border border-neutral-300 px-2 py-1 text-xs" />
+                            <input value={stockDrafts[p.id] ?? ""} onChange={(e) => setStockDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                              placeholder="Stock" inputMode="numeric" className="mt-1 w-20 rounded-lg border border-neutral-300 px-2 py-1 text-xs" />
+                          </td>
                           <td className="px-4 py-3">
                             <input
                               value={priceDrafts[p.id] ?? ""}
@@ -739,7 +825,7 @@ export default function AdminPage() {
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <label className="text-xs font-bold text-neutral-500">
-                          Price (₦)
+                          Friday price (₦)
                           <input
                             value={priceDrafts[p.id] ?? ""}
                             onChange={(e) => setPriceDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
@@ -768,10 +854,48 @@ export default function AdminPage() {
                           className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900"
                         />
                       </label>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <label className="text-xs font-bold text-neutral-500">
+                          Section
+                          <select value={sectionDrafts[p.id] ?? p.section ?? "apps"}
+                            onChange={(e) => setSectionDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900">
+                            <option value="apps">Apps/Tools</option>
+                            <option value="clothing">Clothing Store</option>
+                            <option value="gaming">Gaming Hub</option>
+                          </select>
+                        </label>
+                        <label className="text-xs font-bold text-neutral-500">
+                          Edition (clothing, optional)
+                          <input value={editionDrafts[p.id] ?? ""} onChange={(e) => setEditionDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            placeholder="e.g. Edition 1 — empty = normal design"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900" />
+                        </label>
+                        <label className="text-xs font-bold text-neutral-500">
+                          Sizes (comma separated)
+                          <input value={sizesDrafts[p.id] ?? ""} onChange={(e) => setSizesDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            placeholder="S, M, L, XL"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900" />
+                        </label>
+                        <label className="text-xs font-bold text-neutral-500">
+                          Stock (optional)
+                          <input value={stockDrafts[p.id] ?? ""} onChange={(e) => setStockDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                            placeholder="Leave empty = no badge" inputMode="numeric"
+                            className="mt-1 w-full rounded-lg border border-neutral-300 px-2.5 py-2 text-sm font-normal text-neutral-900" />
+                        </label>
+                      </div>
+                      <p className="mt-2 text-[11px] text-neutral-400">
+                        Images: {1 + (Array.isArray(p.images) ? p.images.length : 0)} (front{(Array.isArray(p.images) && p.images.length) ? " + back/more" : " only — add the back view"})
+                      </p>
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         <button onClick={() => saveProduct(p)} className="rounded-full bg-black px-3.5 py-2 text-xs font-bold text-white">
                           Save
                         </button>
+                        <label className="cursor-pointer rounded-full bg-lime px-3.5 py-2 text-xs font-bold text-black">
+                          Add view (back/side)
+                          <input type="file" accept="image/*" className="hidden"
+                            onChange={(e) => { onAddProductView(p, e.target.files?.[0]); e.target.value = ""; }} />
+                        </label>
                         <button onClick={() => toggleHidden(p)} className="rounded-full bg-neutral-200 px-3.5 py-2 text-xs font-bold">
                           {p.hidden ? "Show" : "Hide"}
                         </button>
@@ -800,11 +924,11 @@ export default function AdminPage() {
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Product name" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="rounded-xl border border-neutral-300 px-3 py-2 text-sm">
-                      {["Design", "Calls", "AI Tools", "Digital Tools", "Websites", "General"].map((c) => (
+                      {["Design", "Calls", "AI Tools", "Digital Tools", "Websites", "Clothing", "Hoodies", "Tees", "Gaming PCs", "Gaming Gear", "General"].map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
-                    <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Price in Naira (leave empty = not set)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Friday/discount price in Naira" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <input value={newLagos} onChange={(e) => setNewLagos(e.target.value)} placeholder="Lagos Life price (leave empty = hidden)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <div className="flex flex-col gap-2">
                       {newUpload ? (
@@ -832,6 +956,36 @@ export default function AdminPage() {
                           </label>
                           <input value={newImage} onChange={(e) => setNewImage(e.target.value)} placeholder="Or paste an image URL (e.g. /images/….jpg)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                         </>
+                      )}
+                    </div>
+                    <select value={newSection} onChange={(e) => setNewSection(e.target.value)} className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" aria-label="Section">
+                      <option value="apps">Section: Apps/Tools</option>
+                      <option value="clothing">Section: Clothing Store</option>
+                      <option value="gaming">Section: Gaming Hub</option>
+                    </select>
+                    <input value={newNormalPrice} onChange={(e) => setNewNormalPrice(e.target.value)} placeholder="Normal price in Naira (everyday)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newEdition} onChange={(e) => setNewEdition(e.target.value)} placeholder="Edition (clothing only, optional — empty = normal design)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newSizes} onChange={(e) => setNewSizes(e.target.value)} placeholder="Sizes, comma separated (e.g. S, M, L, XL)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newStock} onChange={(e) => setNewStock(e.target.value)} placeholder="Stock (optional)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <div className="rounded-xl border border-dashed border-neutral-300 px-3 py-2">
+                      <label className="cursor-pointer text-sm font-bold">
+                        + Extra views (clothing: back, side…)
+                        <input type="file" accept="image/*" multiple className="hidden"
+                          onChange={(e) => { onExtraImageFiles(e.target.files); e.target.value = ""; }} />
+                      </label>
+                      <p className="text-xs text-neutral-500">
+                        {newExtraImages.length
+                          ? `${newExtraImages.length} extra view(s) ready — first one shows as BACK.`
+                          : "Main image above = FRONT. Add the BACK view here, plus sideways if you like."}
+                      </p>
+                      {newExtraImages.length > 0 && (
+                        <div className="mt-2 flex gap-2">
+                          {newExtraImages.map((src, i) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img key={i} src={src} alt={i === 0 ? "Back view" : `View ${i + 2}`} className="h-14 w-11 rounded-lg object-cover" />
+                          ))}
+                          <button type="button" onClick={() => setNewExtraImages([])} className="self-center rounded-full bg-neutral-200 px-3 py-1 text-xs font-bold">Clear</button>
+                        </div>
                       )}
                     </div>
                     <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Short description" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm sm:col-span-2" />
@@ -1005,11 +1159,11 @@ export default function AdminPage() {
                 <div className="mt-4 max-w-xl rounded-2xl bg-white p-5 shadow-sm">
                   <h2 className="text-base font-black">Sale days</h2>
                   <p className="mt-1 text-sm text-neutral-600">
-                    The store opens only on Fridays in December 2026: Dec 4, 11, 18, 25 (Africa/Lagos).
+                    Open every day. Normal prices daily; Friday/discount prices every Friday (Africa/Lagos).
                   </p>
                   <h2 className="mt-6 text-base font-black">Force open / closed</h2>
                   <p className="mt-1 text-sm text-neutral-600">
-                    Override the Friday calendar. “Follow Friday calendar” removes the override.
+                    Override the Friday calendar. “Open every day (normal)” removes the override.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button onClick={() => setForceMode("open")} className={`rounded-full px-4 py-2 text-sm font-bold ${force === "open" ? "bg-lime text-black" : "bg-neutral-200"}`}>
@@ -1019,11 +1173,11 @@ export default function AdminPage() {
                       Force closed
                     </button>
                     <button onClick={() => setForceMode(null)} className={`rounded-full px-4 py-2 text-sm font-bold ${force === null ? "bg-lime text-black" : "bg-neutral-200"}`}>
-                      Follow Friday calendar
+                      Open every day (normal)
                     </button>
                   </div>
                   <p className="mt-3 text-sm font-semibold">
-                    Current: {force === "open" ? "Forced OPEN" : force === "closed" ? "Forced CLOSED" : "Following the Friday calendar"}
+                    Current: {force === "open" ? "Forced OPEN" : force === "closed" ? "Forced CLOSED" : "Open every day"}
                   </p>
                   <h2 className="mt-6 text-base font-black">Pay with Lagos Life money</h2>
                   <p className="mt-1 text-sm text-neutral-600">

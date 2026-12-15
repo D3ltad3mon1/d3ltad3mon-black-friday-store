@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { isStoreOpen } from "@/lib/store";
+import { effectivePriceKobo, isFridayLagos, isStoreOpen } from "@/lib/store";
 import { adminUnauthorized, isAdminRequest } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
   }
   const customer_name = String(body.customer_name ?? "").slice(0, 120);
   const customer_phone = String(body.customer_phone ?? "").slice(0, 40);
+  const customer_email = String(body.customer_email ?? "").trim().toLowerCase().slice(0, 160);
   const visitor_id = String(body.visitor_id ?? "").slice(0, 80);
 
   // Store must be open (unless the owner forced it open).
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   const force = (forceRow?.value as { mode?: string } | null)?.mode ?? null;
   if (!isStoreOpen(new Date(), force)) {
     return NextResponse.json(
-      { error: "The store is closed. It opens only on Fridays in December (Dec 4, 11, 18, 25)." },
+      { error: "The store is temporarily closed. Please try again shortly." },
       { status: 403 }
     );
   }
@@ -53,23 +54,29 @@ export async function POST(req: Request) {
   const ids = body.items.map((it: { product_id: string }) => String(it.product_id));
   const { data: products, error: prodErr } = await supabase
     .from("bfs_products")
-    .select("id,name,price_kobo,image_url,hidden,lagos_life_price")
+    .select("id,name,price_kobo,normal_price_kobo,image_url,hidden,lagos_life_price,sizes,stock")
     .in("id", ids);
   if (prodErr) return NextResponse.json({ error: prodErr.message }, { status: 500 });
   const byId = new Map((products ?? []).map((p) => [p.id, p]));
 
-  const orderItems: { product_id: string; name: string; price_kobo: number; qty: number; image_url: string; lagos_life_price: string | null }[] = [];
+  const friday = isFridayLagos(new Date());
+  const orderItems: { product_id: string; name: string; price_kobo: number; qty: number; image_url: string; size: string | null; lagos_life_price: string | null }[] = [];
   let total = 0;
   for (const it of body.items) {
     const pid = String(it.product_id);
     const qty = Math.max(1, Math.min(99, Math.floor(Number(it.qty) || 1)));
     const p = byId.get(pid);
     if (!p || p.hidden) return NextResponse.json({ error: `Product not available: ${pid}` }, { status: 400 });
-    if (p.price_kobo === null || p.price_kobo === undefined) {
+    // Normal price every day; Friday/discount price on Fridays (Lagos).
+    const unit = effectivePriceKobo(p, friday);
+    if (unit === null || unit === undefined) {
       return NextResponse.json({ error: `Price not set yet for ${p.name}.` }, { status: 400 });
     }
-    orderItems.push({ product_id: pid, name: p.name, price_kobo: p.price_kobo, qty, image_url: p.image_url, lagos_life_price: (p.lagos_life_price as string | null) ?? null });
-    total += p.price_kobo * qty;
+    const sizeRaw = String((it as { size?: string }).size ?? "").trim().slice(0, 20);
+    const allowedSizes: string[] = Array.isArray(p.sizes) ? p.sizes : [];
+    const size = sizeRaw && (allowedSizes.length === 0 || allowedSizes.includes(sizeRaw)) ? sizeRaw : null;
+    orderItems.push({ product_id: pid, name: p.name, price_kobo: unit, qty, image_url: p.image_url, size, lagos_life_price: (p.lagos_life_price as string | null) ?? null });
+    total += unit * qty;
   }
 
   const orderId = newId("ord");
@@ -81,6 +88,7 @@ export async function POST(req: Request) {
       total_kobo: total,
       customer_name,
       customer_phone,
+      customer_email,
       status: "placed",
     })
     .select("*")
