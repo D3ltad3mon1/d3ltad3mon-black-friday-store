@@ -5,6 +5,24 @@ import type { Ad, Order, Product, ServiceRequest } from "@/lib/supabase";
 import { formatNaira } from "@/lib/store";
 
 type Tab = "overview" | "products" | "ads" | "orders" | "requests" | "settings";
+// Store segments — match storefront sections. "quick" is derived:
+// any product whose Friday price beats its normal price (storefront rule).
+type Segment = "apps" | "clothing" | "quick" | "gaming";
+const SEGMENTS: { id: Segment; label: string; emoji: string; blurb: string; defaultCategory: string }[] = [
+  { id: "apps", label: "Apps/Tools", emoji: "🧰", blurb: "Digital tools & services, as they are now.", defaultCategory: "Digital Tools" },
+  { id: "clothing", label: "Clothing Store", emoji: "👕", blurb: "Your designs & editions — front + back views, edition, sizes.", defaultCategory: "Clothing" },
+  { id: "quick", label: "Quick Sales", emoji: "⚡", blurb: "Discount deals: products whose Friday price is below normal price appear here automatically.", defaultCategory: "General" },
+  { id: "gaming", label: "Gaming Hub", emoji: "🎮", blurb: "Gaming PCs & gear — stock and specs in description.", defaultCategory: "Gaming PCs" },
+];
+function segmentOf(p: Product): Segment {
+  const sec = (p.section ?? "apps").toLowerCase();
+  return sec === "clothing" || sec === "gaming" ? (sec as Segment) : "apps";
+}
+function inSegment(p: Product, seg: Segment): boolean {
+  if (seg === "quick")
+    return !!(p.price_kobo && p.normal_price_kobo && p.price_kobo < p.normal_price_kobo);
+  return segmentOf(p) === seg;
+}
 
 function nairaToKobo(naira: string): number | null {
   const n = Number(String(naira).replace(/[^0-9.]/g, ""));
@@ -48,6 +66,7 @@ function fileToImageDataUrl(file: File): Promise<string> {
 
 export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("overview");
+  const [segment, setSegment] = useState<Segment>("apps");
   const [products, setProducts] = useState<Product[]>([]);
   const [ads, setAds] = useState<Ad[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -253,6 +272,13 @@ export default function AdminPage() {
   }
 
   async function addProduct() {
+    if (segment === "quick") {
+      const fri = nairaToKobo(newPrice), nor = nairaToKobo(newNormalPrice);
+      if (!fri || !nor || fri >= nor) {
+        setMsg("Quick Sales needs a Friday price LOWER than the normal price — set both, then add.");
+        return;
+      }
+    }
     if (!newName.trim()) {
       setMsg("Give the new product a name.");
       return;
@@ -268,7 +294,7 @@ export default function AdminPage() {
         description: newDesc.trim(),
         lagos_life_price: newLagos.trim(),
         normal_price_kobo: nairaToKobo(newNormalPrice),
-        section: newSection,
+        section: segment === "quick" ? "apps" : segment,
         edition: newEdition.trim() || null,
         sizes: newSizes.split(",").map((x) => x.trim()).filter(Boolean),
         images: newExtraImages,
@@ -280,7 +306,7 @@ export default function AdminPage() {
       setMsg(j.error || "Could not add the product.");
       return;
     }
-    setMsg(`${newName.trim()} added.`);
+    setMsg(`${newName.trim()} added to ${SEGMENTS.find((x) => x.id === segment)?.label}.`);
     setNewName("");
     setNewPrice("");
     setNewImage("");
@@ -676,10 +702,38 @@ export default function AdminPage() {
 
             {tab === "products" && (
               <div>
-                <h1 className="text-2xl font-black">Products</h1>
+                <h1 className="text-2xl font-black">Products by segment</h1>
                 <p className="mt-1 text-sm text-neutral-600">
-                  Store is open every day: NORMAL price shows daily, FRIDAY price applies on Fridays. Clothing: front image + extra views (first extra = back), edition sub-category (leave empty for normal designs), sizes like S, M, L, XL. Gaming Hub items go in the Gaming section.
+                  Each segment is managed separately, like the store. NORMAL price shows daily, FRIDAY price applies on Fridays.
                 </p>
+                <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" role="tablist" aria-label="Product segments">
+                  {SEGMENTS.map((seg) => {
+                    const count = products.filter((p) => inSegment(p, seg.id)).length;
+                    const active = segment === seg.id;
+                    return (
+                      <button key={seg.id} role="tab" aria-selected={active}
+                        onClick={() => { setSegment(seg.id); setNewSection(seg.id === "quick" ? "apps" : seg.id); setNewCategory(seg.defaultCategory); }}
+                        className={`rounded-2xl p-4 text-left shadow-sm transition ${active ? "bg-black text-white" : "bg-white hover:bg-neutral-50"}`}>
+                        <span className="text-2xl">{seg.emoji}</span>
+                        <span className="mt-1 flex items-center gap-2 text-sm font-black">
+                          {seg.label}
+                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${active ? "bg-lime text-black" : "bg-neutral-200 text-neutral-700"}`}>{count}</span>
+                        </span>
+                        <span className={`mt-0.5 block text-[11px] leading-snug ${active ? "text-neutral-300" : "text-neutral-500"}`}>{seg.blurb}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <h2 className="mt-6 text-lg font-black">
+                  {SEGMENTS.find((x) => x.id === segment)?.emoji} {SEGMENTS.find((x) => x.id === segment)?.label}
+                  <span className="ml-2 rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-black">{products.filter((p) => inSegment(p, segment)).length}</span>
+                </h2>
+                {products.filter((p) => inSegment(p, segment)).length === 0 && (
+                  <p className="mt-3 rounded-2xl bg-white p-5 text-sm text-neutral-500 shadow-sm">
+                    Nothing in this segment yet — add the first item below and it lands here automatically.
+                    {(segment === "clothing" || segment === "gaming") ? " The store shows Coming Soon for this segment until then." : ""}
+                  </p>
+                )}
                 <div className="mt-4 hidden overflow-x-auto rounded-2xl bg-white shadow-sm md:block">
                   <table className="w-full min-w-[720px] text-left text-sm">
                     <thead>
@@ -694,7 +748,7 @@ export default function AdminPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {products.map((p) => (
+                      {products.filter((p) => inSegment(p, segment)).map((p) => (
                         <tr key={p.id} className="border-b border-neutral-100 align-top">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
@@ -798,7 +852,7 @@ export default function AdminPage() {
 
                 {/* Product cards — phones only, instead of the wide table */}
                 <div className="mt-4 space-y-3 md:hidden">
-                  {products.map((p) => (
+                  {products.filter((p) => inSegment(p, segment)).map((p) => (
                     <div key={p.id} className="rounded-2xl bg-white p-4 shadow-sm">
                       <div className="flex items-start gap-3">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -920,7 +974,8 @@ export default function AdminPage() {
                 </div>
 
                 <div className="mt-6 rounded-2xl bg-white p-5 shadow-sm">
-                  <h2 className="text-base font-black">Add a product</h2>
+                  <h2 className="text-base font-black">Add to {SEGMENTS.find((x) => x.id === segment)?.label}</h2>
+                  <p className="mt-1 text-xs text-neutral-500">{segment === "clothing" ? "Front image = main upload, BACK = first extra view. Edition optional (empty = normal design), sizes like S, M, L, XL." : segment === "quick" ? "Set BOTH prices: Friday price must be lower than normal — that discount is what puts it in Quick Sales." : segment === "gaming" ? "Gaming PC/gear: stock count + specs in the description; extra views for angles." : "Apps/Tools item — Friday + normal prices, Lagos Life optional."}</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Product name" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <select value={newCategory} onChange={(e) => setNewCategory(e.target.value)} className="rounded-xl border border-neutral-300 px-3 py-2 text-sm">
@@ -928,7 +983,7 @@ export default function AdminPage() {
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
-                    <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Friday/discount price in Naira" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} placeholder="Friday/discount price in Naira" inputMode="numeric" className={`rounded-xl border px-3 py-2 text-sm ${segment === "quick" ? "border-black ring-2 ring-lime" : "border-neutral-300"}`} />
                     <input value={newLagos} onChange={(e) => setNewLagos(e.target.value)} placeholder="Lagos Life price (leave empty = hidden)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
                     <div className="flex flex-col gap-2">
                       {newUpload ? (
@@ -958,15 +1013,11 @@ export default function AdminPage() {
                         </>
                       )}
                     </div>
-                    <select value={newSection} onChange={(e) => setNewSection(e.target.value)} className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" aria-label="Section">
-                      <option value="apps">Section: Apps/Tools</option>
-                      <option value="clothing">Section: Clothing Store</option>
-                      <option value="gaming">Section: Gaming Hub</option>
-                    </select>
-                    <input value={newNormalPrice} onChange={(e) => setNewNormalPrice(e.target.value)} placeholder="Normal price in Naira (everyday)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
-                    <input value={newEdition} onChange={(e) => setNewEdition(e.target.value)} placeholder="Edition (clothing only, optional — empty = normal design)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
-                    <input value={newSizes} onChange={(e) => setNewSizes(e.target.value)} placeholder="Sizes, comma separated (e.g. S, M, L, XL)" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
-                    <input value={newStock} onChange={(e) => setNewStock(e.target.value)} placeholder="Stock (optional)" inputMode="numeric" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm" />
+                    <p className="rounded-xl bg-neutral-100 px-3 py-2 text-sm font-bold">Segment: {SEGMENTS.find((x) => x.id === segment)?.label}</p>
+                    <input value={newNormalPrice} onChange={(e) => setNewNormalPrice(e.target.value)} placeholder="Normal price in Naira (everyday)" inputMode="numeric" className={`rounded-xl border px-3 py-2 text-sm ${segment === "quick" ? "border-black ring-2 ring-lime" : "border-neutral-300"}`} />
+                    <input value={newEdition} onChange={(e) => setNewEdition(e.target.value)} placeholder="Edition (clothing only, optional — empty = normal design)" className={`rounded-xl border px-3 py-2 text-sm ${segment === "clothing" ? "border-black ring-2 ring-lime" : "border-neutral-300"}`} />
+                    <input value={newSizes} onChange={(e) => setNewSizes(e.target.value)} placeholder="Sizes, comma separated (e.g. S, M, L, XL)" className={`rounded-xl border px-3 py-2 text-sm ${segment === "clothing" ? "border-black ring-2 ring-lime" : "border-neutral-300"}`} />
+                    <input value={newStock} onChange={(e) => setNewStock(e.target.value)} placeholder="Stock (optional)" inputMode="numeric" className={`rounded-xl border px-3 py-2 text-sm ${segment === "gaming" || segment === "clothing" ? "border-black ring-2 ring-lime" : "border-neutral-300"}`} />
                     <div className="rounded-xl border border-dashed border-neutral-300 px-3 py-2">
                       <label className="cursor-pointer text-sm font-bold">
                         + Extra views (clothing: back, side…)
