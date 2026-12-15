@@ -427,7 +427,8 @@ export default function Storefront() {
   );
   const cartSavings = Math.max(0, cartNormalTotal - cartTotal);
   const cartLagos = cartDetailed.filter((e) => (e.product!.lagos_life_price ?? "").trim());
-  const lagosOffered = lagosLifeOn && cartLagos.length > 0;
+  // Lagos Life is Friday-only (Africa/Lagos): no trace on other days.
+  const lagosOffered = friday && lagosLifeOn && cartLagos.length > 0;
   const qtyInCart = (id: string) => cart.filter((e) => e.id === id).reduce((s, e) => s + e.qty, 0);
 
   function addToCart(p: Product, size: string | null = null) {
@@ -510,7 +511,7 @@ export default function Storefront() {
       });
       const j = await r.json();
       if (!r.ok) { setCheckoutError(j.error || "Could not place the order."); return; }
-      setOrderSuccess({ id: j.order.id, items: j.order.items, total_kobo: j.order.total_kobo, customer_name: j.order.customer_name, payMethod });
+      setOrderSuccess({ id: j.order.id, items: j.order.items, total_kobo: j.order.total_kobo, customer_name: j.order.customer_name, payMethod: lagosOffered ? payMethod : "whatsapp" });
       setCart([]);
       setCartOpen(false);
     } catch {
@@ -672,7 +673,7 @@ export default function Storefront() {
             <span className="text-xs text-neutral-400 line-through">{formatNaira(p.normal_price_kobo!)}</span>
           )}
         </div>
-        {(p.lagos_life_price ?? "").trim() && (
+        {friday && lagosLifeOn && (p.lagos_life_price ?? "").trim() && (
           <p className="mt-1 inline-block rounded-full bg-lime/70 px-2 py-0.5 text-[11px] font-bold text-black">
             Lagos Life: {p.lagos_life_price!.trim()}
           </p>
@@ -1024,7 +1025,7 @@ export default function Storefront() {
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               {[
                 { n: "1", t: "Sign in & pick", d: "Sign in with your Gmail, choose apps, clothing or gaming gear, pick your size." },
-                { n: "2", t: "Pay on WhatsApp", d: "Place your order and confirm payment with Craig on WhatsApp — or Lagos Life money." },
+                { n: "2", t: "Pay on WhatsApp", d: friday && lagosLifeOn ? "Place your order and confirm payment with Craig on WhatsApp — or Lagos Life money." : "Place your order and confirm payment with Craig on WhatsApp." },
                 { n: "3", t: "Receive it", d: "Digital items delivered fast; clothing & gaming arranged with you in the chat." },
               ].map((s) => (
                 <div key={s.n} className="rounded-3xl border border-neutral-200 p-6 dark:border-neutral-800">
@@ -1385,7 +1386,7 @@ export default function Storefront() {
           </div>
           <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-800 pt-6 text-xs text-neutral-500">
             <p>© {now.getFullYear()} D3LTASTORE · Designed by Craig</p>
-            <p>Normal prices daily · Friday discount prices · Lagos Life accepted on marked items</p>
+            <p>Normal prices daily · Friday discount prices{friday && lagosLifeOn ? " · Lagos Life accepted on marked items" : ""}</p>
           </div>
         </div>
       </footer>

@@ -1,5 +1,17 @@
 import { NextResponse } from "next/server";
 import { supabaseServer as supabase } from "@/lib/supabase-server";
+import { isFridayLagos } from "@/lib/store";
+
+// Lagos Life is Friday-only: strip it from order items on other days.
+function stripLagos<T extends { items?: unknown }>(orders: T[]): T[] {
+  if (isFridayLagos(new Date())) return orders;
+  return orders.map((o) => ({
+    ...o,
+    items: Array.isArray(o.items)
+      ? o.items.map((it: Record<string, unknown>) => { const { lagos_life_price: _s, ...rest } = it; void _s; return rest; })
+      : o.items,
+  }));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +43,7 @@ export async function GET(req: Request) {
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ orders: data ?? [] });
+    return NextResponse.json({ orders: stripLagos(data ?? []) });
   }
 
   if (orderId) {
@@ -41,7 +53,7 @@ export async function GET(req: Request) {
       .eq("id", orderId)
       .limit(1);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ orders: data ?? [] });
+    return NextResponse.json({ orders: stripLagos(data ?? []) });
   }
 
   // Phone lookup: match on the last 10 digits so +234…, 234…, and 0… forms
@@ -58,5 +70,5 @@ export async function GET(req: Request) {
     .order("created_at", { ascending: false })
     .limit(20);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ orders: data ?? [] });
+  return NextResponse.json({ orders: stripLagos(data ?? []) });
 }

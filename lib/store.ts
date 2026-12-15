@@ -141,6 +141,8 @@ export function whatsappOrderLink(
   },
   payMethod?: "whatsapp" | "lagos_life"
 ): string {
+  // Lagos Life is Friday-only: never mention it in the message on other days.
+  if (!isFridayLagos()) payMethod = "whatsapp";
   const lines = [
     `Hello Deltastore! I just placed an order on D3LTASTORE.`,
     ...(payMethod === "lagos_life"

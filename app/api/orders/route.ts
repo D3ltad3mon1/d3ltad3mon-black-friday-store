@@ -75,7 +75,7 @@ export async function POST(req: Request) {
     const sizeRaw = String((it as { size?: string }).size ?? "").trim().slice(0, 20);
     const allowedSizes: string[] = Array.isArray(p.sizes) ? p.sizes : [];
     const size = sizeRaw && (allowedSizes.length === 0 || allowedSizes.includes(sizeRaw)) ? sizeRaw : null;
-    orderItems.push({ product_id: pid, name: p.name, price_kobo: unit, qty, image_url: p.image_url, size, lagos_life_price: (p.lagos_life_price as string | null) ?? null });
+    orderItems.push({ product_id: pid, name: p.name, price_kobo: unit, qty, image_url: p.image_url, size, lagos_life_price: friday ? ((p.lagos_life_price as string | null) ?? null) : null });
     total += unit * qty;
   }
 
